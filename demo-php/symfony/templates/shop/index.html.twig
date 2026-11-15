@@ -15,7 +15,7 @@
             <span><span class="tag tag-app">App</span> plain Symfony / domain code</span>
         </div>
         <nav class="filter-nav row" aria-label="Demo customer" data-test="customers">
-            <span class="muted" style="font-size: .85rem">Customer:</span>
+            <span class="muted shop-label">Customer:</span>
             {% for c in customers %}
                 <a href="{{ path('app_shop', {customer: c.id}) }}"{% if c.id == customer.id %} aria-current="page"{% endif %}>{{ c.displayName }}</a>
             {% endfor %}
@@ -58,7 +58,7 @@
 
             <div class="card stack">
                 <div class="row spread">
-                    <span class="muted" style="font-size: .85rem">
+                    <span class="muted shop-label">
                         {% if conversation_id %}Conversation <code data-test="conversation-id">{{ conversation_id }}</code>{% else %}New conversation{% endif %}
                     </span>
                     <span class="tag tag-app">App: Symfony Form + Validator</span>
@@ -68,7 +68,7 @@
                     {{ form_widget(form.send) }}
 
                     <div class="samples" data-test="suggested-prompts">
-                        <span class="muted" style="font-size: .85rem">Try:</span>
+                        <span class="muted shop-label">Try:</span>
                         {# ChatType's prompt buttons: a click sends that prompt, no JavaScript needed. #}
                         {% for child in form|filter(child => child.vars.name starts with 'prompt_') %}
                             {{ form_widget(child) }}
@@ -92,7 +92,7 @@
                     <h2 id="memory-heading">Customer memory</h2>
                     <span class="tag tag-ai">Symfony AI: memory provider</span>
                 </div>
-                <p class="muted" style="margin: 0; font-size: .88rem">Put in front of the system prompt on every turn by Symfony AI's <code>MemoryInputProcessor</code>:</p>
+                <p class="muted shop-note">Put in front of the system prompt on every turn by Symfony AI's <code>MemoryInputProcessor</code>:</p>
                 <pre class="memory">{{ memory }}</pre>
                 <span class="tag tag-gap">Fills a gap: CurrentCustomer holder (tools can't get caller context)</span>
             </section>
