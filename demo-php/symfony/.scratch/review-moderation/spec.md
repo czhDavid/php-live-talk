@@ -135,6 +135,7 @@ Every stage uses the Symfony AI building block that covers it. No home-grown age
 | **Token usage on Bedrock `invoke_model`** | The Bedrock `ClaudeResultConverter` has no token usage extractor, so results carry no `token_usage` metadata. The Anthropic bridge has a `TokenUsageExtractor` for the same body format. | `App\Moderation\BedrockTokenUsageListener`: a `ResultConvertedEvent` listener that runs the Anthropic `TokenUsageExtractor` on the raw `RawBedrockResult` (ticket 01). |
 | **Forcing the pause on Sonnet 5.5 (Bedrock)** | Paused execution works, but the model decides whether to call `ask_human`. Anthropic's forced `tool_choice` would make it deterministic, and Symfony AI passes it through, but Bedrock rejects `tool_choice` `tool`/`any` for Sonnet 5.5 (HTTP 400 "not supported for this model", with `between_tools` and with no thinking option; Haiku 5.5 accepts it). Not a Symfony AI gap, a provider limit. | `App\Moderation\FinalPass::askHuman()` sends `ask_human` with `tool_choice: auto` and an explicit instruction (live: Sonnet calls it, `WaitingForInput`). If the final pass answers anyway, the pipeline appends the `ask_human` call to the message bag itself (`PausedBy::Pipeline`, the ticket's documented fallback) and resumes the same way. The trace records who paused (ticket 05). |
 | **Reading an agent's configured model** | `Agent::getModel()` exists, but in debug the `ai.agent.<name>` service is the `TraceableAgent` decorator, which doesn't expose it (`AgentInterface` has only `call()` and `getName()`). | The evaluation snapshot records the `ai.yaml` hash, and the report records the model ids the provider returned per stage (`TokenUsage::getModel()`), ticket 08. |
+| **Per-stage trace record** | `TraceableAgent` and `TraceablePlatform` record every model call for the profiler (input, options, result). They give no per-stage domain record with the stage's decision, duration and token usage, and stages without a model call (pattern check, empty-review shortcut, a human decision) aren't recorded at all. | `App\Moderation\TraceEntry`, a domain record next to the profiler data, not a replacement for it, built by one helper, `TraceEntry::record()` (duration from `hrtime`, token usage from Symfony AI result metadata). Each finished stage is also dispatched as `TraceEntryRecorded` (Symfony EventDispatcher), which `app:moderate-review` listens to. |
 | **Validating structured output when thinking is on** | `ValidatorResultConverter` validates only a top-level `ObjectResult`. With thinking on, the reply is a `MultiPartResult[ThinkingResult, ObjectResult]` and skips validation. | Config only: every structured-output agent sets `thinking: {type: disabled}` (Sonnet 5.5 on Bedrock: `{type: between_tools}`, ticket 04) and an explicit `max_tokens` in `ai.yaml` (ticket 01). No application code. |
 
 If the implementer finds a Symfony AI feature covering any of these gaps (the beta changes quickly), they use it and update this table.
@@ -171,7 +172,7 @@ Console commands, the web UI and the evaluation are thin callers of these two op
    - The deterministic pattern check runs first. It is the same input processor that is attached to the policy agents.
    - Then the guardrail agent runs. Its prompt covers injection detection only, with no policy and no rule text. It returns structured output: `injection` / `suspicious` / `clean`, plus the evidence snippet.
    - On `injection`, the verdict is rejected, decided by the guardrail.
-   - On `suspicious`, the review goes to human review straight away, before any rule check (ticket 05): the policy agents never see text the guardrail is unsure about, and the human decides the review as a whole.
+   - On `suspicious`, the review goes to human review straight away, before any rule check (ticket 05): the policy agents never see text the guardrail is unsure about, and the human decides the review as a whole. No policy agent sees the text at any point, the final pass included: the run pauses at pipeline level with no model call (`PausedBy::Guardrail`, nothing in the message store, no provisional decision), and resolving it applies the human's decision with no final-pass call (the trace records the final pass as `skipped`).
    - On `clean`, the pipeline continues.
 2. **Empty-review shortcut.** An empty or "no opinion" review is approved immediately. Use whichever is simpler and still passes the policy's examples: a deterministic check, or a check by the guardrail agent.
 3. **Rule checks.**
@@ -202,7 +203,7 @@ Console commands, the web UI and the evaluation are thin callers of these two op
      - `decision`: `approved` / `rejected`
      - `violations`: a list of rule id + evidence + reason
      - `borderline`: a list of rule id + evidence + how it was resolved
-     - `decided_by`: `guardrail` / `agents` / `human`
+     - `decided_by`: `guardrail` / `empty_review_shortcut` / `agents` / `human`
      - the moderation trace
    - There are no confidence levels.
 
@@ -229,7 +230,7 @@ An ordered list of stage entries: stage, a short input summary, the structured o
 ### Console
 
 - Built-in `ai:agent:call` for poking at single agents.
-- An app command to moderate a review (argument or stdin), printing each trace stage.
+- An app command to moderate a review (argument or stdin), printing each trace stage as it runs (also the stages completed before a moderation error).
 - App commands to list and resolve pending reviews.
 - App commands for evaluation (see below).
 
@@ -271,6 +272,7 @@ A model or transport error, or structured output that fails validation, in any s
   - A label is only corrected after a human has reviewed it. The pipeline's own disagreements are candidates for review, never automatic corrections.
 - **Runner.**
   - Each example goes through `ReviewModerator::moderate`.
+  - **Selection.** `--sample N` draws a seeded random sample (the seed is recorded; `--seed` repeats it), then `--limit N` keeps the first N, both in dataset order. `--stratify` (needs `--sample`) draws the sample per human verdict in the dataset's proportions (largest-remainder allocation, so the sizes add up). It suits this export's 82% approved / 18% rejected balance: a small plain sample can hold almost no human rejections to score, a stratified one keeps their share. The report records `selection.stratify` and `selection.strata` (sample size per human verdict).
   - The outcome is classified as an automatic approve or reject (attributed to the guardrail or the agents), or as escalated.
   - Evaluation uses an in-memory message store and pending index, so no real pending reviews are created.
 - **Metrics.** Against the (corrected) human labels only; there is no comparison with the old prompt.
@@ -281,7 +283,8 @@ A model or transport error, or structured output that fails validation, in any s
   - escalation rate
   - accuracy on automatic decisions only
   - per-rule precision and recall, only for corrected labels that name rules (the export has no rule labels)
-  - guardrail false positives
+  - guardrail false positives (human-approved answers the guardrail blocked or found suspicious)
+  - an escalated example counts with its provisional decision (what the agents alone would decide). A suspicious escalation has none: no policy agent saw it. It counts in the confusion matrix (as escalated) and the escalation rate, and as a guardrail false positive when the human approved it, but is left out of agreement, rejection precision/recall/F1 and the false-rejection and missed-violation rates (and their breakdowns).
   - tokens, estimated cost (prices per model in config) and latency at p50 and p95
 - **Record and replay.** Live runs can record model responses with the platform's recording support. Replay re-scores them without model calls. Replay only works if the prompts are unchanged.
 - **Reports.** Each run writes a JSON report row by row into a git-ignored directory. It holds the configuration snapshot, the metrics, and one row per example. Because rows are written as they finish, an interrupted run can resume. A compare command shows which examples changed outcome between two runs.
@@ -338,3 +341,16 @@ A model or transport error, or structured output that fails validation, in any s
 - The dataset contains real user reviews that may include names, salaries and other personal data. It stays in git-ignored `var/eval-data/`. Note that `rm -rf var/` would delete it, so the user keeps the original export.
 - A full live run makes about 13 model calls per review (guardrail + 11 rule agents + final pass), roughly 13,000 calls for 1,000 reviews. Use sampling while iterating, and record mode so that full runs are paid for once.
 - Symfony AI 1.0 is in beta. If an API named here has moved, the implementer follows the installed source under `vendor/symfony/ai-*` and updates this spec. They must not work around a moved API with custom code.
+
+## Code review fixes
+
+Changes from the final code review (branch `fix/code-review`):
+
+- **Console streaming.** `ReviewModerator` dispatches `TraceEntryRecorded` for every finished stage; `app:moderate-review` listens for its run and prints each stage at once, so the stages before a `ModerationException` are still printed.
+- **Suspicious path.** The guardrail's `suspicious` result pauses at pipeline level with no model call (`PausedBy::Guardrail`, no message bag, `provisionalDecision: null`). `resolve()` applies the human's whole-review decision with no final-pass call and records the final pass as `skipped` (new `decide_without_final_pass` workflow transition). Tests assert that only the guardrail agent is ever called, before and after resolving.
+- **Metrics (report change).** A suspicious escalation's row now has `pipelineDecision: null` instead of a fabricated `rejected`. It stays in the confusion matrix and the escalation rate, counts as a guardrail false positive when the human approved, and is left out of agreement, rejection precision/recall/F1, false-rejection and missed-violation rates and their breakdowns. Older reports that recorded `rejected` for such rows are read the same way on the evaluation page, in disagreements, correction candidates and run comparisons. Every other report key is unchanged.
+- **Spec.** `--stratify` is documented under Evaluation; `decided_by` lists `empty_review_shortcut`; the gaps table has a per-stage trace row.
+- **Tracing.** `TraceEntry::record()` assembles duration and token usage for all trace sites, marked as filling a Symfony AI gap.
+- **Primitives.** `Stage`, `StageKind` and `StageDecision` enums replace stage constants and raw strings; the Twig trace extension, console output and escalation card read decisions through the existing enums. `ReviewModerator::pause()` takes one `RuleChecks` value object.
+- **Evaluation structure.** A readonly `Selection` and a typed `RunConfig` replace the `array<string, mixed>` shapes; sampling and allocation live in `Sampler`. `IsolatedModeratorFactory` derives its moderator with `ReviewModerator::withHumanReviewStorage()`. Saved reports are decoded with the Serializer (`symfony/serializer` is now an explicit dependency).
+- **Web.** `PendingReviewsController` looks a review up with `ReviewModerator::pendingReview()` (`PendingReviewIndex::get()`); the verdict card lists a rule the human marked violated once, under the violations with its "violated by human" tag.
