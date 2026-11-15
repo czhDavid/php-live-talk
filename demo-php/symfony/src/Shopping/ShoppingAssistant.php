@@ -8,12 +8,14 @@ use App\Shopping\Customer\CurrentCustomer;
 use App\Shopping\Customer\CustomerRepository;
 use App\Shopping\Customer\UnknownCustomerException;
 use Symfony\AI\Agent\AgentInterface;
+use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
 use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\ToolCallMessage;
 use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Uid\UuidV7;
 
@@ -23,20 +25,26 @@ use Symfony\Component\Uid\UuidV7;
  */
 final readonly class ShoppingAssistant
 {
+    /** Message bag metadata key holding the id of the customer who started the conversation. */
+    private const string CUSTOMER_ID = 'customer_id';
+
     public function __construct(
         #[Autowire(service: 'ai.agent.shopping_assistant')]
         private AgentInterface $agent,
         private ToolCallFailures $failures,
         private CustomerRepository $customers,
         private CurrentCustomer $currentCustomer,
+        #[Target('shopping_conversations')]
+        private MessageStoreInterface $conversations,
     ) {
     }
 
     /**
      * @param string|null $conversationId the id of an earlier turn to continue that conversation; null starts a new one
      *
-     * @throws UnknownCustomerException   when there is no customer with that id
-     * @throws ShoppingAssistantException when the conversation id is not one, or the model call or the agent run fails
+     * @throws UnknownCustomerException               when there is no customer with that id
+     * @throws ConversationOfAnotherCustomerException when another customer started that conversation
+     * @throws ShoppingAssistantException             when the conversation id is not one, or the model call or the agent run fails
      */
     public function chat(string $customerId, string $message, ?string $conversationId = null): ChatTurn
     {
@@ -49,6 +57,9 @@ final readonly class ShoppingAssistant
         $input = null === $conversationId
             ? new MessageBag($userMessage)
             : MessageBag::forId(self::conversationUid($conversationId), $userMessage);
+        $this->assertOwnedBy($customerId, $input);
+        // Agent::call() merges this metadata into the stored bag, so the message store keeps the owner.
+        $input->getMetadata()->add(self::CUSTOMER_ID, $customerId);
         $this->failures->reset();
 
         try {
@@ -61,6 +72,22 @@ final readonly class ShoppingAssistant
         }
 
         return new ChatTurn($reply, $this->toolCallsAfter($userMessage, $messages), $input->getId()->toRfc4122());
+    }
+
+    /**
+     * Fills a Symfony AI gap (1.0.0-BETA1): the message store loads any conversation by its id and has
+     * no notion of who it belongs to, so continuing customer A's conversation as customer B would put
+     * B's memory and purchase history next to A's messages. The owner is kept in the stored bag's
+     * metadata, and a stored conversation another customer owns is refused before any model call.
+     */
+    private function assertOwnedBy(string $customerId, MessageBag $input): void
+    {
+        $stored = $this->conversations->load($input->getId());
+        if (0 === \count($stored) || $customerId === $stored->getMetadata()->get(self::CUSTOMER_ID)) {
+            return;
+        }
+
+        throw ConversationOfAnotherCustomerException::withId($input->getId()->toRfc4122(), $customerId);
     }
 
     private static function conversationUid(string $conversationId): UuidV7

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Shopping;
 
 use App\Shopping\ChatTurn;
+use App\Shopping\ConversationOfAnotherCustomerException;
 use App\Shopping\Customer\UnknownCustomerException;
 use App\Shopping\ShoppingAssistant;
 use App\Shopping\ShoppingAssistantException;
@@ -290,6 +291,29 @@ final class ShoppingAssistantTest extends KernelTestCase
         self::assertSame(1, substr_count($system, '# Conversation Memory'));
         self::assertSame(1, substr_count($system, '## Current customer'));
         self::assertSame(1, substr_count($system, 'AGENT_ID: shopping_assistant'));
+    }
+
+    public function testAnotherCustomerCannotContinueAConversation(): void
+    {
+        $this->model()->replyForAgent('shopping_assistant', 'The navy v-neck is a classic.');
+        $mayas = $this->chat('Pick me a v-neck t-shirt', customerId: 'maya');
+
+        try {
+            $this->chat('What did I buy before?', $mayas->conversationId, 'tom');
+            self::fail('Expected a ConversationOfAnotherCustomerException.');
+        } catch (ConversationOfAnotherCustomerException $e) {
+            self::assertStringContainsString($mayas->conversationId, $e->getMessage());
+        }
+
+        self::assertCount(1, $this->platform()->getCalls(), 'no model call for the refused turn');
+
+        // Maya's conversation is untouched and she can still continue it.
+        $this->model()->replyForAgent('shopping_assistant', 'The white v-neck is brighter.');
+        $this->chat('Something brighter?', $mayas->conversationId, 'maya');
+        self::assertSame(
+            [['user', 'Pick me a v-neck t-shirt'], ['assistant', 'The navy v-neck is a classic.'], ['user', 'Something brighter?']],
+            self::conversationOf($this->platform()->getCalls()[1]['input']),
+        );
     }
 
     public function testAMalformedConversationIdIsRejected(): void

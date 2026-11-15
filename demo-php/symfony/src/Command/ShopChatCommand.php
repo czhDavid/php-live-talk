@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Shopping\ConversationOfAnotherCustomerException;
 use App\Shopping\Customer\UnknownCustomerException;
 use App\Shopping\ShoppingAssistant;
 use App\Shopping\ShoppingAssistantException;
@@ -31,7 +32,7 @@ final readonly class ShopChatCommand
     ): int {
         try {
             $turn = $this->assistant->chat($customer, $message, $conversation);
-        } catch (UnknownCustomerException|ShoppingAssistantException $e) {
+        } catch (UnknownCustomerException|ConversationOfAnotherCustomerException|ShoppingAssistantException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;
