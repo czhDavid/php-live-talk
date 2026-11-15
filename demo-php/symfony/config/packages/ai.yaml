@@ -1,0 +1,24 @@
+ai:
+    # see https://symfony.com/doc/current/ai/components/platform.html
+    platform:
+        # Claude via AWS Bedrock. Credentials come from the AWS default provider chain
+        # (run commands through `aws-vault exec alma/career-atmoskop-dev -- ...`),
+        # the region from AWS_REGION. The bridge prefixes model names with the region's
+        # inference profile, e.g. eu-west-1 + claude-haiku-5-5 -> eu.anthropic.claude-haiku-5-5.
+        bedrock:
+            default:
+                model_catalog:
+                    # Bridge catalog in 1.0.0-BETA1 predates the 5.5 models; add them here.
+                    models:
+                        claude-haiku-5-5:
+                            class: Symfony\AI\Platform\Bridge\Anthropic\Claude
+                            capabilities: [input-messages, input-image, output-text, output-streaming, output-structured, tool-calling]
+                        claude-sonnet-5-5:
+                            class: Symfony\AI\Platform\Bridge\Anthropic\Claude
+                            capabilities: [input-messages, input-image, output-text, output-streaming, output-structured, tool-calling]
+
+    # see https://symfony.com/doc/current/ai/bundles/ai-bundle.html
+    agent:
+
+    # see https://symfony.com/doc/current/ai/components/store.html
+    store:

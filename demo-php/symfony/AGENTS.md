@@ -24,6 +24,28 @@ generate its config. Don't hand-edit `config/bundles.php` or hand-write a bundle
 base config; that's what the recipe is for. Don't skip a good-fit component just
 because it isn't installed yet; installing it is one command.
 
+## AI features: Symfony AI first, gaps called out
+
+This project is a demo of Symfony AI (`symfony/ai-bundle`, `symfony/ai-platform`,
+`symfony/ai-agent`, `symfony/ai-store`, pinned to `@beta`). For every AI step
+(model calls, agents, prompts, structured output, tools, memory, message stores,
+multi-agent routing, tracing/profiling, testing with mocks, recording/replay),
+use the Symfony AI building block that covers it.
+
+- Before writing any AI-related code, check what Symfony AI ships. Read
+  `bin/console config:dump-reference ai`, `debug:container ai.` and the source
+  under `vendor/symfony/ai-*`. The beta moves fast, so don't trust memory.
+- Don't build your own agent loop, prompt templating, model client, JSON-output
+  parser, retry/tracing layer or test doubles, and don't pull in a third-party
+  AI library. If Symfony AI has it, use it, even if your version would be shorter.
+- If Symfony AI has no solution for a step (for example guardrails or
+  evaluation), say so explicitly: tell the user, record it in the spec's gaps
+  table, and mark the code with a comment saying it fills a Symfony AI gap. Then
+  write the thinnest application code that does the job, built on Symfony AI and
+  Symfony components rather than a custom framework.
+- If a newer Symfony AI release closes a gap, switch to it and remove the
+  application code.
+
 ## Conventions
 
 Follow https://symfony.com/doc/current/best_practices.html to write idiomatic
@@ -63,6 +85,13 @@ Three specifics worth spelling out, because they are easy to get wrong:
 
 - Run the app with `symfony serve -d`, and commands with `symfony console ...`
   (or `bin/console` when the Symfony CLI isn't available).
+- Models run on AWS Bedrock (`ai.platform.bedrock.default`, region from `AWS_REGION`
+  in `.env`). Anything that makes a real model call needs AWS credentials, so wrap
+  it in `aws-vault exec alma/career-atmoskop-dev -- <command>`. That includes the
+  server, `ai:*` commands and live evaluation runs. Always pass the profile name:
+  without it aws-vault opens an interactive menu, which fails in a non-interactive
+  shell. Never put AWS keys in `.env` or `.env.local`. Tests use Symfony AI mocks
+  and need no credentials.
 - When something fails, read `var/log/dev.log` and the web profiler
   (`/_profiler`) before changing code.
 - If `maker-bundle` is installed, prefer `bin/console make:*` with every argument
@@ -104,3 +133,17 @@ things up in the project instead of relying on memory:
 - Read the installed source and docblocks under `vendor/`.
 - Docs: https://symfony.com/doc/current/ (switch to the version matching
   `composer.json` if it differs).
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown files under `.scratch/<feature>/` in this folder. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded as a `Status:` line in each issue file. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the root of this Symfony project. See `docs/agents/domain.md`.
