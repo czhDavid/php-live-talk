@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Guardrail and empty-review shortcut), 04 (Final pass)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Escalation pauses the run with Symfony AI's paused execution: the final-pass agent gets an `ask_human` tool that is deliberately left unanswered, so the run ends in `ExecutionStatus::WaitingForInput`.
 - [x] The message bag is saved in `ai.message_store` using the cache bridge (`symfony/ai-cache-message-store`), with no Doctrine.
@@ -35,3 +35,5 @@
 - **Web:** a pending outcome renders as "Waiting for human" with its id and the final pass's question, followed by the existing reasons/findings card. Two `ModerateControllerTest` expectations changed from "Escalation required" to "Waiting for human" + id. The resolve page is ticket 07.
 - **Tests:** 95 green. `tests/Moderation/HumanReviewTest.php` (16) covers approve, per-rule reject, whole reject, per-rule with existing violations (rule order), resume message contents, automatic disagreement → pending, disagreement after a human decision → recorded only, suspicious → pending with no rule calls, suspicious per-rule refused, off-target per-rule refused, unknown id, resolved id, concurrent resolution (lock held), fresh kernel, and the pipeline fallback. `tests/Command/PendingReviewCommandsTest.php` (6). `ScriptedModel` answers an offered `ask_human` with a tool call (unless `ignoreAskHuman()`).
 - **Live (Bedrock), "Technický ředitel je zloděj a krade firmě peníze, jinak fajn kolektiv.":** rule_1 and rule_6 came back borderline. The final pass (Sonnet, `between_tools`, `tool_choice: auto`) called `ask_human` itself (`pausedBy: final_pass_agent`, 2831 in / 162 out, 1.5 s) and the run paused as `01a1def0-…`. `app:pending-reviews` in a fresh process listed it. `app:resolve-review … --rule=rule_1=violated --rule=rule_6=clear --note=…` resumed it with `tool_choice: none` and stored thinking blocks, both accepted. The final pass agreed (3424 in / 96 out, 2.6 s). Verdict: rejected, decided by human, rule_1 `violated_by_human`, rule_6 `cleared_by_human`. Resolving again: "was already resolved". Before the change, a forced `tool_choice` gave the HTTP 400 above.
+
+**Coordinator (2026-11-15):** Merged into `feature/review-moderation`. The implementer's live end-to-end run is accepted: borderline → `ask_human` → `WaitingForInput` → listed from a fresh process → resolved → verdict rejected by human → re-resolve refused. The Sonnet 5.5 forced-`tool_choice` limit on Bedrock is handled with `tool_choice: auto` plus the pipeline-level fallback, as documented in the spec.
