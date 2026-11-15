@@ -113,7 +113,7 @@ final class ShoppingAssistantTest extends KernelTestCase
     {
         $this->model()->replyForAgent('shopping_assistant', 'Hi Maya!');
 
-        $this->chat('Pick me a new t-shirt', 'maya');
+        $this->chat('Pick me a new t-shirt', customerId: 'maya');
 
         $system = $this->systemPromptOfRequest(0);
         self::assertStringContainsString('# Conversation Memory', $system, 'Symfony AI\'s MemoryInputProcessor added the memory');
@@ -124,7 +124,7 @@ final class ShoppingAssistantTest extends KernelTestCase
         self::assertStringContainsString('AGENT_ID: shopping_assistant', $system, 'the system prompt is still there');
 
         $this->model()->replyForAgent('shopping_assistant', 'Hi Tom!');
-        $this->chat('Pick me a new t-shirt', 'tom');
+        $this->chat('Pick me a new t-shirt', customerId: 'tom');
 
         $system = $this->systemPromptOfRequest(1);
         self::assertStringContainsString('Tom', $system);
@@ -140,7 +140,7 @@ final class ShoppingAssistantTest extends KernelTestCase
             'You returned a crew neck as too tight.',
         );
 
-        $turn = $this->chat('What did I buy before?', 'maya');
+        $turn = $this->chat('What did I buy before?', customerId: 'maya');
 
         self::assertCount(1, $turn->toolCalls);
         self::assertSame('purchase_history', $turn->toolCalls[0]->name);
@@ -158,7 +158,7 @@ final class ShoppingAssistantTest extends KernelTestCase
             'You own navy, black and grey crew necks.',
         );
 
-        $turn = $this->chat('What did I buy before?', 'tom');
+        $turn = $this->chat('What did I buy before?', customerId: 'tom');
 
         self::assertSame([
             ['date' => '2024-11-08', 'cut' => 'classic_crew', 'color' => 'navy', 'size' => 'L', 'price' => '€19.90', 'kept' => true, 'return_reason' => null],
@@ -175,7 +175,7 @@ final class ShoppingAssistantTest extends KernelTestCase
             'Welcome! Let me pick something bright for you.',
         );
 
-        $turn = $this->chat('Pick me a new t-shirt', 'nina');
+        $turn = $this->chat('Pick me a new t-shirt', customerId: 'nina');
 
         self::assertNull($turn->toolCalls[0]->error);
         self::assertSame([], self::decode($turn->toolCalls[0]->result));
@@ -184,7 +184,7 @@ final class ShoppingAssistantTest extends KernelTestCase
     public function testAnUnknownCustomerThrowsWithoutCallingTheModel(): void
     {
         try {
-            $this->chat('Pick me a new t-shirt', 'nobody');
+            $this->chat('Pick me a new t-shirt', customerId: 'nobody');
             self::fail('Expected an UnknownCustomerException.');
         } catch (UnknownCustomerException $e) {
             self::assertSame('There is no customer "nobody".', $e->getMessage());
@@ -203,9 +203,121 @@ final class ShoppingAssistantTest extends KernelTestCase
         $this->chat('Pick me a t-shirt');
     }
 
-    private function chat(string $message, string $customerId = 'maya'): ChatTurn
+    public function testASecondTurnWithTheSameConversationIdSendsTheEarlierExchangeToTheModel(): void
     {
-        return self::getContainer()->get(ShoppingAssistant::class)->chat($customerId, $message);
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            'The navy v-neck is a classic.',
+            'The white v-neck is brighter.',
+        );
+
+        $first = $this->chat('Pick me a v-neck t-shirt');
+        $second = $this->chat('Something brighter?', $first->conversationId);
+
+        self::assertSame('The white v-neck is brighter.', $second->reply);
+        self::assertSame($first->conversationId, $second->conversationId);
+        self::assertSame(
+            [['user', 'Pick me a v-neck t-shirt'], ['assistant', 'The navy v-neck is a classic.'], ['user', 'Something brighter?']],
+            self::conversationOf($this->platform()->getCalls()[1]['input']),
+        );
+    }
+
+    public function testAContinuedTurnTracesOnlyItsOwnToolCallsNotTheStoredOnes(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('search_catalog', ['cut' => 'v_neck']),
+            'We have v-necks in five colours.',
+            self::toolCall('check_stock', ['cut' => 'v_neck', 'color' => 'white', 'size' => 'L']),
+            'The white v-neck is in stock in L.',
+        );
+
+        $first = $this->chat('Pick me a v-neck t-shirt');
+        $second = $this->chat('Do you have the white one in L?', $first->conversationId);
+
+        self::assertSame(['search_catalog'], array_map(static fn ($call): string => $call->name, $first->toolCalls));
+        self::assertCount(1, $second->toolCalls);
+        self::assertSame('check_stock', $second->toolCalls[0]->name);
+        self::assertSame(['cut' => 'v_neck', 'color' => 'white', 'size' => 'L'], $second->toolCalls[0]->arguments);
+        self::assertNotNull($second->toolCalls[0]->result);
+    }
+
+    public function testATurnWithoutAConversationIdStartsANewEmptyConversation(): void
+    {
+        $this->model()->replyInSequenceForAgent('shopping_assistant', 'The navy v-neck is a classic.', 'Which size do you wear?');
+
+        $first = $this->chat('Pick me a v-neck t-shirt');
+        $second = $this->chat('Pick me a crew neck t-shirt');
+
+        self::assertNotSame($first->conversationId, $second->conversationId);
+        self::assertSame([['user', 'Pick me a crew neck t-shirt']], self::conversationOf($this->platform()->getCalls()[1]['input']));
+    }
+
+    public function testTwoConversationsDoNotShareHistory(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            'The navy v-neck is a classic.',
+            'The black crew neck goes with everything.',
+            'The white v-neck is brighter.',
+            'The grey crew neck is a bit lighter.',
+        );
+
+        $vNeck = $this->chat('Pick me a v-neck t-shirt');
+        $crew = $this->chat('Pick me a crew neck t-shirt');
+        $this->chat('Something brighter?', $vNeck->conversationId);
+        $this->chat('Something lighter?', $crew->conversationId);
+
+        $calls = $this->platform()->getCalls();
+        self::assertSame(
+            [['user', 'Pick me a v-neck t-shirt'], ['assistant', 'The navy v-neck is a classic.'], ['user', 'Something brighter?']],
+            self::conversationOf($calls[2]['input']),
+        );
+        self::assertSame(
+            [['user', 'Pick me a crew neck t-shirt'], ['assistant', 'The black crew neck goes with everything.'], ['user', 'Something lighter?']],
+            self::conversationOf($calls[3]['input']),
+        );
+    }
+
+    public function testAContinuedConversationCarriesTheCustomerMemoryExactlyOnce(): void
+    {
+        $this->model()->replyInSequenceForAgent('shopping_assistant', 'The navy v-neck is a classic.', 'The white v-neck is brighter.');
+
+        $first = $this->chat('Pick me a v-neck t-shirt', customerId: 'maya');
+        $this->chat('Something brighter?', $first->conversationId, 'maya');
+
+        $system = $this->systemPromptOfRequest(1);
+        self::assertSame(1, substr_count($system, '# Conversation Memory'));
+        self::assertSame(1, substr_count($system, '## Current customer'));
+        self::assertSame(1, substr_count($system, 'AGENT_ID: shopping_assistant'));
+    }
+
+    public function testAMalformedConversationIdIsRejected(): void
+    {
+        $this->expectException(ShoppingAssistantException::class);
+        $this->expectExceptionMessage('"not-a-conversation" is not a conversation id.');
+
+        $this->chat('Something brighter?', 'not-a-conversation');
+    }
+
+    private function chat(string $message, ?string $conversationId = null, string $customerId = 'maya'): ChatTurn
+    {
+        return self::getContainer()->get(ShoppingAssistant::class)->chat($customerId, $message, $conversationId);
+    }
+
+    /**
+     * The non-system messages of a model request as [role, text] pairs.
+     *
+     * @return list<array{string, string|null}>
+     */
+    private static function conversationOf(mixed $input): array
+    {
+        self::assertInstanceOf(MessageBag::class, $input);
+
+        return array_map(
+            static fn ($message): array => [$message->getRole()->value, $message->asText()],
+            $input->withoutSystemMessage()->getMessages(),
+        );
     }
 
     /**

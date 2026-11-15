@@ -9,10 +9,11 @@ use App\Shopping\ShoppingAssistant;
 use App\Shopping\ShoppingAssistantException;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand(name: 'app:shop:chat', description: 'Send one message to the shopping assistant and print its reply and tool calls')]
+#[AsCommand(name: 'app:shop:chat', description: 'Send one message to the shopping assistant (a new or a continued conversation) and print its reply, tool calls and conversation id')]
 final readonly class ShopChatCommand
 {
     public function __construct(private ShoppingAssistant $assistant)
@@ -25,9 +26,11 @@ final readonly class ShopChatCommand
         string $customer,
         #[Argument(description: 'What to ask the assistant, e.g. "Pick me a v-neck t-shirt in M"')]
         string $message,
+        #[Option(description: 'Continue the conversation with this id (printed after every reply)')]
+        ?string $conversation = null,
     ): int {
         try {
-            $turn = $this->assistant->chat($customer, $message);
+            $turn = $this->assistant->chat($customer, $message, $conversation);
         } catch (UnknownCustomerException|ShoppingAssistantException $e) {
             $io->error($e->getMessage());
 
@@ -44,6 +47,9 @@ final readonly class ShopChatCommand
 
         $io->section('Reply');
         $io->writeln($turn->reply);
+
+        $io->newLine();
+        $io->writeln(\sprintf('Conversation: %s (continue with --conversation=%1$s)', $turn->conversationId));
 
         return Command::SUCCESS;
     }

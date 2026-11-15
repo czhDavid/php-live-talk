@@ -22,3 +22,15 @@ framework:
             cache.pending_reviews:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 0
+            # Shopping assistant conversations (the Symfony AI cache message store `shopping_conversations`
+            # in ai.yaml). The store sets the expiry per conversation.
+            cache.shopping_conversations:
+                adapter: cache.adapter.filesystem
+
+when@test:
+    framework:
+        cache:
+            pools:
+                # In-memory per container, so tests start with no conversations.
+                cache.shopping_conversations:
+                    adapter: cache.adapter.array
