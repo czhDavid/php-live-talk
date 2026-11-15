@@ -28,3 +28,8 @@ Thumbs.db
 /.idea/
 /.vscode/
 *.swp
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###
