@@ -12,6 +12,7 @@ use App\Shopping\ShoppingAssistant;
 use App\Shopping\ShoppingAssistantException;
 use App\Tests\Support\ScriptedModel;
 use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
+use Symfony\AI\Agent\Toolbox\Event\ToolCallRequested;
 use Symfony\AI\Platform\Exception\ServerException;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\ToolCallMessage;
@@ -152,6 +153,38 @@ final class ShoppingAssistantTest extends KernelTestCase
         self::assertCount(1, $toolResults);
         self::assertSame($failed->result, $toolResults[0]->asText());
         self::assertStringContainsString('"XS", "S", "M", "L", "XL", "XXL"', (string) $failed->result, 'the model learns the allowed sizes');
+    }
+
+    public function testACallToAToolTheAgentDoesNotHaveIsTracedAsFailed(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('find_jeans', ['size' => 'M']),
+            'We only sell t-shirts.',
+        );
+
+        $turn = $this->chat('Find me jeans');
+
+        self::assertSame('find_jeans', $turn->toolCalls[0]->name);
+        self::assertNotNull($turn->toolCalls[0]->error);
+        self::assertStringContainsString('Tool "find_jeans" was not found', $turn->toolCalls[0]->error);
+    }
+
+    public function testADeniedToolCallIsTracedAsFailed(): void
+    {
+        self::getContainer()->get('event_dispatcher')->addListener(
+            ToolCallRequested::class,
+            static fn (ToolCallRequested $event) => $event->deny('Stock checks are paused.'),
+        );
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('check_stock', ['cut' => 'v_neck', 'color' => 'navy', 'size' => 'M']),
+            'I can\'t check stock right now.',
+        );
+
+        $turn = $this->chat('Is the navy v-neck in stock in M?');
+
+        self::assertSame('Stock checks are paused.', $turn->toolCalls[0]->error);
     }
 
     public function testAThinkingPlusTextReplyGivesOnlyTheTextAsTheReply(): void

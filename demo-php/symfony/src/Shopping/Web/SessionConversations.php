@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * Fills a Symfony AI gap (1.0.0-BETA1): the message store keeps the messages and tool calls, but a
  * failed tool call's ToolCallMessage holds only the error text, with nothing marking it as failed (see
- * ToolCallFailures). To render past turns' tool traces with their failure flags, the page keeps the
+ * SucceededToolCalls). To render past turns' tool traces with their failure flags, the page keeps the
  * ChatTurn values here instead of rebuilding them from the stored message bag.
  */
 final readonly class SessionConversations

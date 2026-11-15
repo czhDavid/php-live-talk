@@ -35,7 +35,7 @@ final readonly class ShoppingAssistant
     public function __construct(
         #[Autowire(service: 'ai.agent.shopping_assistant')]
         private AgentInterface $agent,
-        private ToolCallFailures $failures,
+        private SucceededToolCalls $succeeded,
         private CustomerRepository $customers,
         private CurrentCustomer $currentCustomer,
         #[Target('shopping_conversations')]
@@ -72,7 +72,7 @@ final readonly class ShoppingAssistant
         $this->assertOwnedBy($customerId, $stored);
         // Agent::call() merges this metadata into the stored bag, so the message store keeps the owner.
         $input->getMetadata()->add(self::CUSTOMER_ID, $customerId);
-        $this->failures->reset();
+        $this->succeeded->reset();
 
         $completed = false;
         try {
@@ -147,7 +147,8 @@ final readonly class ShoppingAssistant
 
     /**
      * The tool calls the agent made after the given user message, read from the run's message bag:
-     * each AssistantMessage holds the tool calls of a round, each ToolCallMessage what a call returned. Whether a call failed comes from ToolCallFailures (a Symfony AI gap).
+     * each AssistantMessage holds the tool calls of a round, each ToolCallMessage what a call returned.
+     * Whether a call succeeded comes from SucceededToolCalls (a Symfony AI gap).
      *
      * @return list<ToolCallTrace>
      */
@@ -172,11 +173,13 @@ final readonly class ShoppingAssistant
 
         $traces = [];
         foreach ($calls as $toolCall) {
+            $result = $results[$toolCall->getId()] ?? null;
             $traces[] = new ToolCallTrace(
                 $toolCall->getName(),
                 $toolCall->getArguments(),
-                $results[$toolCall->getId()] ?? null,
-                $this->failures->errorOf($toolCall->getId()),
+                $result,
+                // Not executed successfully: the result is the error text the model got back.
+                $this->succeeded->contains($toolCall->getId()) ? null : ($result ?? 'The tool call got no result.'),
             );
         }
 
