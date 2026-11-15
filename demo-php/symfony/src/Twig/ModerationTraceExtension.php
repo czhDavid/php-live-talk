@@ -17,7 +17,7 @@ use Twig\Attribute\AsTwigFunction;
 final class ModerationTraceExtension
 {
     private const array TONES = [
-        'ok' => ['clear', 'clean', 'approved', 'agree', 'empty'],
+        'ok' => ['clear', 'clean', 'approved', 'agree', 'empty', 'not_empty'],
         'warn' => ['borderline', 'suspicious', 'pending', 'waiting', 'waiting_for_human', 'escalated'],
         'bad' => ['violated', 'injection', 'rejected', 'disagree', 'blocked'],
     ];
@@ -48,7 +48,7 @@ final class ModerationTraceExtension
     }
 
     /**
-     * Styling hint for a stage name: guardrail, rule, human, final, or the generic "stage".
+     * Styling hint for a stage name: guardrail, shortcut, rule, human, final, or the generic "stage".
      */
     #[AsTwigFunction('stage_kind')]
     public function stageKind(string $stage): string
@@ -56,6 +56,7 @@ final class ModerationTraceExtension
         return match (true) {
             str_starts_with($stage, 'rule') => 'rule',
             str_contains($stage, 'guardrail'), str_contains($stage, 'injection') => 'guardrail',
+            str_contains($stage, 'empty') => 'shortcut',
             str_contains($stage, 'human') => 'human',
             str_contains($stage, 'final') => 'final',
             default => 'stage',
