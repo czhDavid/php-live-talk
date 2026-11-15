@@ -198,6 +198,39 @@ final class EvaluationTest extends KernelTestCase
         self::assertSame(['limit' => null, 'sample' => 4, 'seed' => 42, 'selected' => 4], $first->config['selection']);
     }
 
+    public function testAStratifiedSampleKeepsTheHumanVerdictProportions(): void
+    {
+        // 7 approved and 3 rejected after corrections: 4 of 10 is 2.8 + 1.2, rounded to 3 + 1.
+        $first = $this->evaluation()->run($this->fixtureRequest(sample: 4, seed: 7, stratify: true));
+        $second = $this->evaluation()->run($this->fixtureRequest(sample: 4, seed: 7, stratify: true));
+
+        $verdicts = array_count_values(array_map(static fn (EvaluationRow $row): string => $row->humanVerdict->value, $first->rows));
+        self::assertSame(['approved' => 3, 'rejected' => 1], [...['approved' => 0, 'rejected' => 0], ...$verdicts]);
+        self::assertSame($this->ids($first->rows), $this->ids($second->rows));
+        $ids = $this->ids($first->rows);
+        self::assertSame($ids, array_values(array_intersect(['1001', '1002', '1003', '1004', '1005', '1006', '1007', '1008', '1009', '1010'], $ids)), 'dataset order is kept');
+        self::assertSame(['limit' => null, 'sample' => 4, 'seed' => 7, 'selected' => 4, 'stratify' => true, 'strata' => ['approved' => 3, 'rejected' => 1]], $first->config['selection']);
+    }
+
+    public function testAResumedStratifiedRunSelectsTheSameExamples(): void
+    {
+        $runId = null;
+        $planned = [];
+        try {
+            $this->evaluation()->run($this->fixtureRequest(sample: 4, seed: 7, stratify: true), static function (EvaluationRow $row, string $id) use (&$runId, &$planned): void {
+                $runId = $id;
+                $planned[] = $row->answerId;
+                throw new \RuntimeException('Interrupted.');
+            });
+        } catch (\RuntimeException) {
+        }
+
+        $report = $this->evaluation()->resume((string) $runId);
+
+        self::assertSame($this->ids($this->evaluation()->run($this->fixtureRequest(sample: 4, seed: 7, stratify: true))->rows), $this->ids($report->rows));
+        self::assertSame($planned[0], $report->rows[0]->answerId);
+    }
+
     public function testAnInterruptedRunResumesFromItsLastCompletedExample(): void
     {
         $runId = null;
@@ -237,9 +270,9 @@ final class EvaluationTest extends KernelTestCase
         self::assertSame(1, $report->metrics->errors);
     }
 
-    private function fixtureRequest(?int $limit = null, ?int $sample = null, ?int $seed = null): EvaluationRequest
+    private function fixtureRequest(?int $limit = null, ?int $sample = null, ?int $seed = null, bool $stratify = false): EvaluationRequest
     {
-        return new EvaluationRequest(self::FIXTURES.'/answers.csv', self::FIXTURES.'/label-corrections.csv', $limit, $sample, $seed);
+        return new EvaluationRequest(self::FIXTURES.'/answers.csv', self::FIXTURES.'/label-corrections.csv', $limit, $sample, $seed, $stratify);
     }
 
     /**

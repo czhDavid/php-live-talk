@@ -36,6 +36,42 @@ final class EvaluateCommandTest extends KernelTestCase
         self::assertStringContainsString('Corrections applied', $display);
     }
 
+    public function testItPrintsTheBreakdownsAndTheCorrectionCandidates(): void
+    {
+        $tester = $this->command();
+
+        // Every rule agent answers "clear", so the human-rejected short answer 1009 is a missed violation.
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--corrections' => self::FIXTURES.'/label-corrections.csv', '--sample' => '4', '--seed' => '7', '--stratify' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        $display = $tester->getDisplay();
+        self::assertMatchesRegularExpression('/Sample[\s|]+4 \(seed 7, stratified: approved 3, rejected 1\)/', $display);
+        self::assertStringContainsString('Per question', $display);
+        self::assertMatchesRegularExpression('/^\s+1[78]\s+\d+\s+\d+ \/ \d+/m', $display);
+        self::assertStringContainsString('Per text length', $display);
+        self::assertMatchesRegularExpression('/^\s+31-150\s+\d+\s+\d+ \/ \d+/m', $display);
+    }
+
+    public function testItListsShortDisagreementsAsCandidatesWithoutApplyingThem(): void
+    {
+        $tester = $this->command();
+
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--corrections' => self::FIXTURES.'/label-corrections.csv']);
+
+        $tester->assertCommandIsSuccessful();
+        $display = $tester->getDisplay();
+        self::assertStringContainsString('Label correction candidates', $display);
+        self::assertMatchesRegularExpression('/1009\s+18\s+25\s+rejected\s+approved\s+approved\s+Vedoucí skladu je hrozný\./u', $display);
+    }
+
+    public function testStratifyWithoutASampleIsInvalid(): void
+    {
+        $tester = $this->command();
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--stratify' => true]);
+
+        self::assertSame(Command::INVALID, $tester->getStatusCode());
+    }
+
     public function testItResumesARun(): void
     {
         $tester = $this->command();

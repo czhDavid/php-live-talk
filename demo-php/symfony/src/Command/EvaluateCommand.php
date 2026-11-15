@@ -10,6 +10,7 @@ use App\Evaluation\EvaluationException;
 use App\Evaluation\EvaluationReport;
 use App\Evaluation\EvaluationRequest;
 use App\Evaluation\EvaluationRow;
+use App\Evaluation\LengthBucket;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
@@ -49,11 +50,18 @@ final readonly class EvaluateCommand
         ?int $sample = null,
         #[Option(description: 'Seed for --sample (a random one is picked and recorded when omitted)')]
         ?int $seed = null,
+        #[Option(description: 'Draw --sample per human verdict, keeping the share of approved and rejected answers')]
+        bool $stratify = false,
         #[Option(description: 'Resume an interrupted run by its id; the other options come from the run')]
         ?string $resume = null,
     ): int {
         if (null !== $seed && null === $sample) {
             $io->error('--seed only makes sense with --sample.');
+
+            return Command::INVALID;
+        }
+        if ($stratify && null === $sample) {
+            $io->error('--stratify only makes sense with --sample.');
 
             return Command::INVALID;
         }
@@ -78,6 +86,7 @@ final readonly class EvaluateCommand
                     $limit,
                     $sample,
                     $seed,
+                    $stratify,
                 ), $onRow);
         } catch (DatasetException|EvaluationException $e) {
             $io->newLine();
@@ -106,10 +115,11 @@ final readonly class EvaluateCommand
 
         $io->title('Evaluation (fills a Symfony AI gap: no evaluation runner in Symfony AI)');
         $io->horizontalTable(
-            ['Run id', 'Report', 'Examples', 'Errors', 'Duplicates dropped', 'Corrections applied', 'Agreement', 'Rejection precision', 'Rejection recall', 'Rejection F1', 'False-rejection rate', 'Missed-violation rate', 'Escalation rate', 'Automatic accuracy', 'Guardrail false positives', 'Tokens in / out'],
+            ['Run id', 'Report', 'Sample', 'Examples', 'Errors', 'Duplicates dropped', 'Corrections applied', 'Agreement', 'Rejection precision', 'Rejection recall', 'Rejection F1', 'False-rejection rate', 'Missed-violation rate', 'Escalation rate', 'Automatic accuracy', 'Guardrail false positives', 'Tokens in / out'],
             [[
                 $report->runId,
                 $report->directory,
+                self::sample($config),
                 $m->examples,
                 $m->errors,
                 $config['duplicatesDropped'] ?? 0,
@@ -134,6 +144,18 @@ final readonly class EvaluateCommand
             $m->confusionMatrix,
         ));
 
+        foreach (['Per question' => $m->perQuestion, \sprintf('Per text length (characters, trimmed; short answers are up to %d)', LengthBucket::SHORT_MAX) => $m->perLengthBucket] as $title => $breakdown) {
+            if ([] === $breakdown) {
+                continue;
+            }
+            $io->section($title);
+            $io->table(['', 'examples', 'human approved / rejected', 'false rejections', 'false-rejection rate', 'missed violations', 'missed-violation rate', 'agreement'], array_map(
+                static fn (int|string $group, array $b): array => [(string) $group, $b['examples'], \sprintf('%d / %d', $b['humanApproved'], $b['humanRejected']), $b['falseRejections'], self::percent($b['falseRejectionRate']), $b['missedViolations'], self::percent($b['missedViolationRate']), self::percent($b['agreement'])],
+                array_keys($breakdown),
+                $breakdown,
+            ));
+        }
+
         if ([] !== $m->perRule) {
             $io->section(\sprintf('Per rule (%d examples with rule labels)', $m->ruleLabelledExamples));
             $io->table(['rule', 'labelled', 'flagged', 'precision', 'recall'], array_map(
@@ -146,6 +168,37 @@ final readonly class EvaluateCommand
             $io->section('Rule agents that found a violation on human-rejected answers (diagnostic, not a score)');
             $io->table(['rule', 'answers'], array_map(null, array_keys($m->rulesFiredOnHumanRejected), array_values($m->rulesFiredOnHumanRejected)));
         }
+
+        if ([] !== $report->correctionCandidates) {
+            $io->section(\sprintf('Label correction candidates: short answers the pipeline disagrees on (%d)', \count($report->correctionCandidates)));
+            $io->text('Nothing was corrected. Review each one; add only confirmed corrections to eval/label-corrections.csv.');
+            $io->table(['answer', 'question', 'length', 'human', 'pipeline', 'outcome', 'rules (violated / borderline)', 'text'], array_map(
+                static fn (array $c): array => [
+                    $c['answerId'], $c['questionId'], $c['length'], $c['humanVerdict'], $c['pipelineDecision'], $c['outcome'],
+                    implode(', ', $c['violatedRules']).([] === $c['borderlineRules'] ? '' : ' / '.implode(', ', $c['borderlineRules'])),
+                    str_replace(["\r\n", "\n"], ' ', $c['text']),
+                ],
+                $report->correctionCandidates,
+            ));
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private static function sample(array $config): string
+    {
+        $selection = \is_array($config['selection'] ?? null) ? $config['selection'] : [];
+        $sample = $selection['sample'] ?? null;
+        if (!\is_int($sample)) {
+            return 'all';
+        }
+        $strata = \is_array($selection['strata'] ?? null) ? $selection['strata'] : [];
+        $stratified = true === ($selection['stratify'] ?? false)
+            ? ', stratified: '.implode(', ', array_map(static fn (int|string $verdict, mixed $n): string => \sprintf('%s %d', $verdict, \is_int($n) ? $n : 0), array_keys($strata), $strata))
+            : '';
+
+        return \sprintf('%d (seed %s%s)', $sample, \is_int($selection['seed'] ?? null) ? $selection['seed'] : '?', $stratified);
     }
 
     private static function percent(?float $ratio): string

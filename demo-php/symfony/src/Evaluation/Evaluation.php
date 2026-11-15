@@ -50,7 +50,7 @@ final readonly class Evaluation
     {
         $dataset = $this->loader->load($request->datasetPath, $request->correctionsPath);
         $seed = null !== $request->sample ? ($request->seed ?? random_int(1, 2 ** 31 - 1)) : $request->seed;
-        $examples = self::select($dataset->examples, $request->sample, $seed, $request->limit);
+        [$examples, $strata] = self::select($dataset->examples, $request->sample, $seed, $request->limit, $request->stratify);
 
         $runId = (new \DateTimeImmutable())->format('Ymd-His').'-'.bin2hex(random_bytes(3));
         $config = [
@@ -63,7 +63,8 @@ final readonly class Evaluation
             'correctionsPath' => null === $request->correctionsPath ? null : (realpath($request->correctionsPath) ?: $request->correctionsPath),
             'correctionsHash' => $dataset->correctionsHash,
             'correctedAnswerIds' => $dataset->correctedAnswerIds,
-            'selection' => ['limit' => $request->limit, 'sample' => $request->sample, 'seed' => $seed, 'selected' => \count($examples)],
+            'selection' => ['limit' => $request->limit, 'sample' => $request->sample, 'seed' => $seed, 'selected' => \count($examples)]
+                + ($request->stratify ? ['stratify' => true, 'strata' => $strata] : []),
             ...$this->promptSnapshot(),
         ];
         $directory = $this->reports->create($runId, $config);
@@ -81,7 +82,7 @@ final readonly class Evaluation
     public function resume(string $runId, ?callable $onRow = null): EvaluationReport
     {
         $config = $this->reports->config($runId);
-        /** @var array{datasetPath: string, correctionsPath: ?string, datasetHash: string, correctionsHash: ?string, selection: array{limit: ?int, sample: ?int, seed: ?int}, promptHashes: array<string, string>, aiConfigHash: string} $config */
+        /** @var array{datasetPath: string, correctionsPath: ?string, datasetHash: string, correctionsHash: ?string, selection: array{limit: ?int, sample: ?int, seed: ?int, stratify?: bool}, promptHashes: array<string, string>, aiConfigHash: string} $config */
         $dataset = $this->loader->load($config['datasetPath'], $config['correctionsPath']);
         $this->assertUnchanged($config, $dataset);
 
@@ -92,7 +93,7 @@ final readonly class Evaluation
             }
         }
         $selection = $config['selection'];
-        $examples = self::select($dataset->examples, $selection['sample'], $selection['seed'], $selection['limit']);
+        [$examples] = self::select($dataset->examples, $selection['sample'], $selection['seed'], $selection['limit'], $selection['stratify'] ?? false);
 
         return $this->execute($runId, $this->reports->directory($runId), $config, $examples, $done, $onRow);
     }
@@ -233,18 +234,59 @@ final readonly class Evaluation
     }
 
     /**
+     * A seeded sample (per human verdict when stratified), then the limit. Both keep dataset order.
+     *
      * @param list<Example> $examples
      *
-     * @return list<Example>
+     * @return array{list<Example>, array<string, int>} the selection, and the sample size per human verdict when stratified
      */
-    private static function select(array $examples, ?int $sample, ?int $seed, ?int $limit): array
+    private static function select(array $examples, ?int $sample, ?int $seed, ?int $limit, bool $stratify = false): array
     {
+        $strata = [];
         if ([] !== $examples && null !== $sample && $sample > 0 && $sample < \count($examples)) {
-            // Keys come back in dataset order, so the sample keeps the file's order.
-            $keys = (new Randomizer(new Mt19937($seed)))->pickArrayKeys($examples, $sample);
+            $randomizer = new Randomizer(new Mt19937($seed));
+            if ($stratify) {
+                $byVerdict = [];
+                foreach ($examples as $key => $example) {
+                    $byVerdict[$example->humanVerdict->value][$key] = $example;
+                }
+                ksort($byVerdict);
+                $strata = self::allocate(array_map(\count(...), $byVerdict), $sample);
+                $keys = [];
+                foreach ($byVerdict as $verdict => $stratum) {
+                    if ($strata[$verdict] > 0) {
+                        $keys = [...$keys, ...$randomizer->pickArrayKeys($stratum, $strata[$verdict])];
+                    }
+                }
+            } else {
+                // Keys come back in dataset order, so the sample keeps the file's order.
+                $keys = $randomizer->pickArrayKeys($examples, $sample);
+            }
             $examples = array_values(array_intersect_key($examples, array_flip($keys)));
         }
 
-        return null === $limit ? $examples : \array_slice($examples, 0, $limit);
+        return [null === $limit ? $examples : \array_slice($examples, 0, $limit), $strata];
+    }
+
+    /**
+     * Proportional allocation with largest remainders, so the sizes add up to the sample.
+     *
+     * @param array<string, int> $sizes stratum => examples in it
+     *
+     * @return array<string, int> stratum => examples to draw from it
+     */
+    private static function allocate(array $sizes, int $sample): array
+    {
+        $total = array_sum($sizes);
+        $quotas = array_map(static fn (int $size): float => $sample * $size / $total, $sizes);
+        $allocation = array_map(static fn (float $quota): int => (int) floor($quota), $quotas);
+        $remainders = array_map(static fn (float $quota, int $whole): float => $quota - $whole, $quotas, $allocation);
+        $remainders = array_combine(array_keys($quotas), $remainders);
+        arsort($remainders);
+        foreach (\array_slice(array_keys($remainders), 0, $sample - array_sum($allocation)) as $stratum) {
+            ++$allocation[$stratum];
+        }
+
+        return $allocation;
     }
 }
