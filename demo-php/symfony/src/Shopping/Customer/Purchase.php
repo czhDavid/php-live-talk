@@ -7,6 +7,7 @@ namespace App\Shopping\Customer;
 use App\Shopping\Enum\Color;
 use App\Shopping\Enum\Cut;
 use App\Shopping\Enum\Size;
+use App\Shopping\Price;
 
 /**
  * A t-shirt a customer bought, and whether they kept it or returned it (and why).
@@ -18,7 +19,7 @@ final readonly class Purchase
         public Cut $cut,
         public Color $color,
         public Size $size,
-        public int $priceInCents,
+        public Price $price,
         public ?string $returnReason = null,
     ) {
     }
@@ -26,13 +27,5 @@ final readonly class Purchase
     public function isKept(): bool
     {
         return null === $this->returnReason;
-    }
-
-    /**
-     * The price paid as shown to the customer, e.g. "€24.90".
-     */
-    public function price(): string
-    {
-        return \sprintf('€%d.%02d', intdiv($this->priceInCents, 100), $this->priceInCents % 100);
     }
 }

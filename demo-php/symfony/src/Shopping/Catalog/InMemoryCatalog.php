@@ -7,6 +7,7 @@ namespace App\Shopping\Catalog;
 use App\Shopping\Enum\Color;
 use App\Shopping\Enum\Cut;
 use App\Shopping\Enum\Size;
+use App\Shopping\Price;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 
 /**
@@ -50,7 +51,7 @@ final class InMemoryCatalog implements Catalog
         foreach (Cut::cases() as $cut) {
             foreach (Color::cases() as $color) {
                 foreach (Size::cases() as $i => $size) {
-                    $variants[] = new Variant($cut, $color, $size, self::PRICE_IN_CENTS[$cut->value], self::STOCK[$cut->value][$color->value][$i]);
+                    $variants[] = new Variant($cut, $color, $size, new Price(self::PRICE_IN_CENTS[$cut->value]), self::STOCK[$cut->value][$color->value][$i]);
                 }
             }
         }

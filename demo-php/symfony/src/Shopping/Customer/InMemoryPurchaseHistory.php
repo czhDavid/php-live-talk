@@ -7,6 +7,7 @@ namespace App\Shopping\Customer;
 use App\Shopping\Enum\Color;
 use App\Shopping\Enum\Cut;
 use App\Shopping\Enum\Size;
+use App\Shopping\Price;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 
 /**
@@ -28,14 +29,14 @@ final class InMemoryPurchaseHistory implements PurchaseHistory
     {
         $this->purchases = [
             'maya' => [
-                new Purchase(new \DateTimeImmutable('2025-03-14'), Cut::VNeck, Color::Navy, Size::M, 2490),
-                new Purchase(new \DateTimeImmutable('2025-06-02'), Cut::ClassicCrew, Color::White, Size::M, 1990, 'Too tight across the chest and shoulders.'),
-                new Purchase(new \DateTimeImmutable('2025-09-21'), Cut::VNeck, Color::Grey, Size::M, 2490),
+                new Purchase(new \DateTimeImmutable('2025-03-14'), Cut::VNeck, Color::Navy, Size::M, new Price(2490)),
+                new Purchase(new \DateTimeImmutable('2025-06-02'), Cut::ClassicCrew, Color::White, Size::M, new Price(1990), 'Too tight across the chest and shoulders.'),
+                new Purchase(new \DateTimeImmutable('2025-09-21'), Cut::VNeck, Color::Grey, Size::M, new Price(2490)),
             ],
             'tom' => [
-                new Purchase(new \DateTimeImmutable('2024-11-08'), Cut::ClassicCrew, Color::Navy, Size::L, 1990),
-                new Purchase(new \DateTimeImmutable('2025-02-19'), Cut::ClassicCrew, Color::Black, Size::L, 1990),
-                new Purchase(new \DateTimeImmutable('2025-08-30'), Cut::ClassicCrew, Color::Grey, Size::L, 1990),
+                new Purchase(new \DateTimeImmutable('2024-11-08'), Cut::ClassicCrew, Color::Navy, Size::L, new Price(1990)),
+                new Purchase(new \DateTimeImmutable('2025-02-19'), Cut::ClassicCrew, Color::Black, Size::L, new Price(1990)),
+                new Purchase(new \DateTimeImmutable('2025-08-30'), Cut::ClassicCrew, Color::Grey, Size::L, new Price(1990)),
             ],
         ];
     }

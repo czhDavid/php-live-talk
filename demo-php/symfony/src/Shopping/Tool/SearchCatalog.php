@@ -36,7 +36,7 @@ final readonly class SearchCatalog
             'cut' => $variant->cut->value,
             'color' => $variant->color->value,
             'size' => $variant->size->value,
-            'price' => $variant->price(),
+            'price' => (string) $variant->price,
         ], $this->catalog->search($cut, $color));
     }
 }

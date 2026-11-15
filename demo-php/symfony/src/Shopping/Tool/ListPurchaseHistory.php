@@ -35,7 +35,7 @@ final readonly class ListPurchaseHistory
             'cut' => $purchase->cut->value,
             'color' => $purchase->color->value,
             'size' => $purchase->size->value,
-            'price' => $purchase->price(),
+            'price' => (string) $purchase->price,
             'kept' => $purchase->isKept(),
             'return_reason' => $purchase->returnReason,
         ], $this->purchaseHistory->of($this->currentCustomer->get()));
