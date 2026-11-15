@@ -19,6 +19,20 @@ ai:
 
     # see https://symfony.com/doc/current/ai/bundles/ai-bundle.html
     agent:
+        # One agent per policy rule. Each prompt file holds the shared framing, the rule text
+        # and that rule's examples. Structured-output agents run with thinking disabled: with
+        # thinking on, the reply is a MultiPartResult and Symfony AI's ValidatorResultConverter
+        # skips validation (it only validates a top-level ObjectResult). An explicit max_tokens
+        # avoids the Claude default of 1000, which can truncate the JSON reply.
+        rule_7:
+            platform: ai.platform.bedrock.default
+            model:
+                name: claude-haiku-5-5
+                options:
+                    max_tokens: 1024
+                    thinking: { type: disabled }
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_7.md'
 
     # see https://symfony.com/doc/current/ai/components/store.html
     store:

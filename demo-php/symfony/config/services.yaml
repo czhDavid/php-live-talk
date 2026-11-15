@@ -21,3 +21,23 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        # Scripted model replies for tests; reset with every kernel boot.
+        App\Tests\Support\ScriptedModel:
+            public: true
+
+        # Swap the Bedrock platform for Symfony AI's mock platform. The kernel event
+        # dispatcher is passed so structured output, validation and prompt rendering run.
+        # The ai.platform tag keeps the TraceablePlatform decorator (profiler, getCalls()).
+        ai.platform.bedrock.default:
+            class: Symfony\AI\Platform\Platform
+            factory: [Symfony\AI\Platform\Test\MockPlatformFactory, createPlatform]
+            arguments:
+                - !closure '@App\Tests\Support\ScriptedModel'
+                - !service { class: Symfony\AI\Platform\ModelCatalog\FallbackModelCatalog }
+                - null
+                - '@event_dispatcher'
+            tags:
+                - ai.platform: { name: bedrock.default }

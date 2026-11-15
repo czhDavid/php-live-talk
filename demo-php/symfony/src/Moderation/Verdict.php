@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Moderation;
+
+final readonly class Verdict
+{
+    /**
+     * @param list<RuleViolation>  $violations
+     * @param list<BorderlineRule> $borderline
+     * @param list<TraceEntry>     $trace
+     */
+    public function __construct(
+        public Decision $decision,
+        public array $violations,
+        public array $borderline,
+        public DecidedBy $decidedBy,
+        public array $trace,
+    ) {
+    }
+}
