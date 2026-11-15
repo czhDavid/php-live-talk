@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (All 11 rule agents)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The provisional outcome is rejected if any finding is `violated`, and approved otherwise.
 - [x] Any `borderline` finding produces a moderation outcome of "escalation required" (not saved yet) instead of a verdict.
@@ -29,3 +29,5 @@
   - "Výplata vždy včas, 13. plat a přátelský kolektiv. Vedení naslouchá návrhům." → final pass agreed (2276 in / 73 out tokens, 1.4 s), verdict approved by agents.
   - "Technický ředitel je zloděj a krade firmě peníze, jinak fajn kolektiv." → rule_1 and rule_6 borderline → escalation required (provisional approved).
 - **No new Symfony AI gaps.**
+
+**Coordinator (2026-11-15):** Merged into `feature/review-moderation`. Re-checked live: the friendly-environment review passed all rules, the final pass (Sonnet 5.5, `thinking: between_tools`) agreed, and the verdict was approved by agents. That run took 45 s wall time including aws-vault startup, versus about 20 s for the rules alone earlier. Latency needs watching before the demo. The implementer's live escalation run (rule_1/rule_6 borderline) is accepted.
