@@ -23,7 +23,9 @@ final class ModerateReviewCommandTest extends KernelTestCase
 
         $tester->assertCommandIsSuccessful();
         $display = $tester->getDisplay();
-        self::assertStringContainsString('Stage: rule_7', $display);
+        foreach (range(1, 11) as $rule) {
+            self::assertSame(1, substr_count($display, \sprintf("Stage: rule_%d\n", $rule)), "rule_$rule");
+        }
         self::assertStringContainsString('120 in / 30 out', $display);
         self::assertStringContainsString('rejected', $display);
         self::assertStringContainsString('Violated rule_7: "45 000 Kč"', $display);
@@ -54,6 +56,9 @@ final class ModerateReviewCommandTest extends KernelTestCase
 
     private function commandTester(): CommandTester
     {
-        return new CommandTester((new Application(self::bootKernel()))->find('app:moderate-review'));
+        $tester = new CommandTester((new Application(self::bootKernel()))->find('app:moderate-review'));
+        self::getContainer()->get(ScriptedModel::class)->replyClearForUnscriptedRules();
+
+        return $tester;
     }
 }

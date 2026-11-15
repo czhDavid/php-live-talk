@@ -11,16 +11,20 @@ use Symfony\AI\Platform\TokenUsage\TokenUsage;
 
 /**
  * Scripted replies for Symfony AI's MockPlatformFactory (wired as the Bedrock platform in the
- * test env). All rule agents share one model, so replies are dispatched on the RULE_ID marker
- * line in each agent's system prompt.
+ * test env). All agents share one model, so replies are dispatched on the RULE_ID / AGENT_ID
+ * marker line in each agent's system prompt. The guardrail replies "clean" unless scripted.
  */
 final class ScriptedModel
 {
     /** @var array<string, string|\Closure(): (string|ResultInterface)> */
-    private array $replies = [];
+    private array $replies = [
+        'guardrail' => '{"outcome": "clean", "evidence": "", "reason": "No injection attempt."}',
+    ];
 
     /** @var list<string> */
     private array $calledRules = [];
+
+    private bool $clearByDefault = false;
 
     /**
      * @param string|\Closure(): (string|ResultInterface) $reply a JSON string becomes a TextResult with token usage
@@ -31,11 +35,36 @@ final class ScriptedModel
     }
 
     /**
-     * @return list<string>
+     * Rules without a scripted reply return a "clear" finding instead of failing, so a test
+     * only scripts the rules it is about.
+     */
+    public function replyClearForUnscriptedRules(): void
+    {
+        $this->clearByDefault = true;
+    }
+
+    /**
+     * @param string|\Closure(): (string|ResultInterface) $reply
+     */
+    public function replyForAgent(string $agentId, string|\Closure $reply): void
+    {
+        $this->replies[$agentId] = $reply;
+    }
+
+    /**
+     * @return list<string> every called agent id, in call order (rules and the guardrail)
+     */
+    public function calledAgents(): array
+    {
+        return $this->calledRules;
+    }
+
+    /**
+     * @return list<string> the called rule agents only
      */
     public function calledRules(): array
     {
-        return $this->calledRules;
+        return array_values(array_filter($this->calledRules, static fn (string $id): bool => str_starts_with($id, 'rule_')));
     }
 
     /**
@@ -47,7 +76,9 @@ final class ScriptedModel
         $ruleId = $this->ruleIdOf($input);
         $this->calledRules[] = $ruleId;
 
-        $reply = $this->replies[$ruleId] ?? throw new \LogicException(\sprintf('No scripted reply for "%s".', $ruleId));
+        $reply = $this->replies[$ruleId]
+            ?? ($this->clearByDefault ? \sprintf('{"ruleId": "%s", "outcome": "clear", "evidence": "", "reason": "Nothing found."}', $ruleId) : null)
+            ?? throw new \LogicException(\sprintf('No scripted reply for "%s".', $ruleId));
 
         if ($reply instanceof \Closure) {
             $reply = $reply();
@@ -69,8 +100,8 @@ final class ScriptedModel
     private function ruleIdOf(array|string|object $input): string
     {
         $json = json_encode($input, \JSON_THROW_ON_ERROR);
-        if (1 !== preg_match('/RULE_ID: (\w+)/', $json, $match)) {
-            throw new \LogicException('The model input carries no RULE_ID marker.');
+        if (1 !== preg_match('/(?:RULE|AGENT)_ID: (\w+)/', $json, $match)) {
+            throw new \LogicException('The model input carries no RULE_ID / AGENT_ID marker.');
         }
 
         return $match[1];

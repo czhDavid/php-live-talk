@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `symfony/test-pack` is installed through Flex, and `php bin/phpunit` runs.
 - [x] A rule-7 agent is declared in `ai.yaml` on `bedrock.default` / `claude-haiku-5-5`. Its system prompt is loaded from a prompt file containing the shared preamble, the rule text and rule 7's examples from the original policy.
@@ -15,7 +15,7 @@
 - [x] A model error or invalid structured output raises a moderation exception and never produces an approval.
 - [x] `KernelTestCase` tests through `ReviewModerator` with `MockPlatformFactory` / `ScriptedResponse` cover: a clean review is approved, "45 000 Kč" is rejected under rule 7 with that evidence, and a malformed reply raises the exception.
 - [x] A `CommandTester` smoke test covers the console command.
-- [ ] **Haiku 5.5 thinking check:** one live call through `aws-vault exec alma/career-atmoskop-dev -- …` confirms whether structured output copes with Haiku's thinking block (a `MultiPartResult`). If it doesn't, thinking is turned off with model options in `ai.yaml` (config only), and the finding is added to the spec's gaps notes.
+- [x] **Haiku 5.5 thinking check:** one live call through `aws-vault exec alma/career-atmoskop-dev -- …` confirms whether structured output copes with Haiku's thinking block (a `MultiPartResult`). If it doesn't, thinking is turned off with model options in `ai.yaml` (config only), and the finding is added to the spec's gaps notes.
 
 ## Comments
 
@@ -28,3 +28,5 @@
 - **Validator is active.** A borderline or violated finding must quote its evidence (`#[Assert\Callback]`). A test proves that a violation without evidence raises a ModerationException.
 - For now, `moderate()` returns a `Verdict`. The "moderation outcome" (a verdict or a pending handle) arrives with human review in ticket 05. A borderline finding is listed with resolution `not_reviewed`.
 - **Tests:** `tests/Moderation/ReviewModeratorTest.php` (8), `tests/Moderation/BedrockTokenUsageListenerTest.php` (1), `tests/Command/ModerateReviewCommandTest.php` (3). In the test env, `when@test` in `config/services.yaml` swaps the Bedrock platform for `MockPlatformFactory`.
+
+**Coordinator (2026-11-15):** Live check passed on Bedrock: `app:moderate-review 'Nechápu, proč má pořád tak vysoký plat 45 000 Kč!'` gave `rule_7` violated, evidence `45 000 Kč`, 1363 in / 55 out tokens, and verdict rejected, in 3.4 s. Bedrock accepts `thinking: disabled` + `max_tokens` for Haiku 5.5, Anthropic accepts the generated schema, and the token-usage listener fires. Merged into `feature/review-moderation`.
