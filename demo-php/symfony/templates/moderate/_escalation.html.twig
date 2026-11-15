@@ -1,4 +1,4 @@
-{# An EscalationRequired outcome: why the review needs a human, and what the agents found so far. #}
+{# A pending review: why it needs a human, and what the agents found so far. #}
 {% set disagreement = escalation.trace|filter(e => e.stage == 'final_pass' and e.decision == 'disagree')|first %}
 <div class="card stage-card tone-border-warn" data-test="escalation">
     <div class="row spread">

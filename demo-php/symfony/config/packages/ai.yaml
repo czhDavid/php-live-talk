@@ -117,5 +117,15 @@ ai:
             prompt:
                 file: '%kernel.project_dir%/config/prompts/rule_11.md'
 
+    # Paused moderation runs (pending reviews): the final pass's message bag, ending in the unanswered
+    # `ask_human` tool call. ReviewModerator saves and loads it itself rather than through an agent's
+    # `message_store:`, so the evaluation can pass an in-memory store and automatic final passes
+    # aren't saved. Cache bridge, no Doctrine. The bridge's ttl is a non-null int with a 1-day
+    # default; 100 years means a pending review never expires.
+    message_store:
+        cache:
+            pending_reviews:
+                service: cache.pending_reviews
+                ttl: 3153600000
     # see https://symfony.com/doc/current/ai/components/store.html
     store:

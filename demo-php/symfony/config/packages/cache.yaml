@@ -14,6 +14,11 @@ framework:
         # APCu (not recommended with heavy random-write workloads as memory fragmentation can cause perf issues)
         #app: cache.adapter.apcu
 
-        # Namespaced pools use the above "app" backend by default
-        #pools:
-            #my.dedicated.cache: null
+        pools:
+            # Paused moderation runs (the Symfony AI cache message store `pending_reviews` in ai.yaml)
+            # and the pending-review index. Filesystem pools live under var/share/, so they survive
+            # `cache:clear` and restarts. No default expiry: a pending review waits until a human
+            # resolves it. Don't clear it with `cache:pool:clear --all` or `cache.global_clearer`.
+            cache.pending_reviews:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 0

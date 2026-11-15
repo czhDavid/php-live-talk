@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Moderation\ReviewModerator;
 use App\Tests\Support\ScriptedModel;
 use Symfony\AI\AiBundle\Test\AiAssertionsTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -32,7 +33,7 @@ final class ModerateControllerTest extends WebTestCase
         self::assertSelectorTextContains('.step.kind-final [data-stage=final_pass]', 'agree');
     }
 
-    public function testABorderlineReviewIsShownAsEscalationRequired(): void
+    public function testABorderlineReviewIsShownAsWaitingForHumanWithItsPendingId(): void
     {
         $client = $this->client();
         $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "borderline", "evidence": "kolem čtyřiceti", "reason": "Approximate figure."}');
@@ -41,7 +42,10 @@ final class ModerateControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('[data-test=verdict]');
-        self::assertSelectorTextContains('.step.is-stop [data-test=stop]', 'Escalation required');
+        self::assertSelectorTextContains('.step.is-stop [data-test=stop]', 'Waiting for human');
+        $pending = self::getContainer()->get(ReviewModerator::class)->pendingReviews();
+        self::assertCount(1, $pending);
+        self::assertSelectorTextContains('[data-test=pending]', $pending[0]->id);
         self::assertSelectorTextContains('[data-test=escalation]', 'borderline finding');
         self::assertSelectorTextContains('[data-test=escalation]', 'approved');
         self::assertSelectorTextContains('[data-test=escalation]', 'kolem čtyřiceti');
@@ -164,6 +168,7 @@ final class ModerateControllerTest extends WebTestCase
     {
         $client = self::createClient();
         $client->disableReboot();
+        self::getContainer()->get('cache.pending_reviews')->clear();
         $this->model()->replyClearForUnscriptedRules();
 
         return $client;

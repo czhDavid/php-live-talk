@@ -68,9 +68,9 @@
         {# The pipeline ran to the end when agents or a human decided; anything else stopped early. #}
         {% set early_exit = not is_verdict or decided_by not in ['agents', 'human'] %}
         {% set kinds = steps|map(s => s.kind) %}
-        {# EscalationRequired (ticket 04): no verdict yet, the review needs a human moderator. #}
+        {# A pending review: no verdict yet, the run is paused until a human moderator decides. #}
         {% set is_escalation = not is_verdict and outcome.provisionalDecision is defined %}
-        {% set waiting_label = is_escalation ? 'Escalation required' : 'Waiting for human' %}
+        {% set waiting_label = 'Waiting for human' %}
         {% set stop_kind = not is_verdict ? 'human' : (early_exit ? (kinds|last ?: 'input') : 'verdict') %}
         {% set stop_label = not is_verdict ? waiting_label
             : (decided_by == 'guardrail' ? 'Blocked by guardrail'
@@ -148,12 +148,14 @@
                             <h3>{{ waiting_label }}</h3>
                             <span class="stop-flag" data-test="stop">{{ waiting_label }}</span>
                         </div>
+                        <div class="card" data-test="pending">
+                            <p class="reason">The run is paused until a human moderator decides.{% if outcome.id is defined %} Pending review <code>{{ outcome.id }}</code>.{% endif %}</p>
+                            {% if outcome.question is defined and outcome.question %}
+                                <p class="muted">Final pass asks: <q>{{ outcome.question }}</q></p>
+                            {% endif %}
+                        </div>
                         {% if is_escalation %}
                             {{ include('moderate/_escalation.html.twig', {escalation: outcome}) }}
-                        {% else %}
-                            <div class="card" data-test="pending">
-                                <p class="reason">The run is paused until a human moderator decides.{% if outcome.id is defined %} Pending review <code>{{ outcome.id }}</code>.{% endif %}</p>
-                            </div>
                         {% endif %}
                     </li>
                 {% endif %}

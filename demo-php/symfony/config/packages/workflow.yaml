@@ -1,2 +1,52 @@
 framework:
-    workflows: null
+    workflows:
+        # Review states of the moderation pipeline. Fills the Symfony AI "fixed pipeline" gap
+        # together with ReviewModerator: Symfony AI has no multi-step pipeline, so the legal
+        # stage transitions live here. Render the graph with:
+        #   bin/console workflow:dump review_moderation | dot -Tsvg -o review_moderation.svg
+        review_moderation:
+            type: state_machine
+            marking_store:
+                type: method
+                property: state
+            supports:
+                - App\Moderation\ModerationRun
+            initial_marking: submitted
+            places:
+                - submitted
+                - guardrail
+                - rule_checks
+                - awaiting_human
+                - final_pass
+                - decided
+            transitions:
+                screen:
+                    from: submitted
+                    to: guardrail
+                # Blocked by the guardrail, or approved by the empty-review shortcut.
+                stop_early:
+                    from: guardrail
+                    to: decided
+                check_rules:
+                    from: guardrail
+                    to: rule_checks
+                # Guardrail "suspicious": a human looks at it before any policy agent does.
+                escalate_suspicious:
+                    from: guardrail
+                    to: awaiting_human
+                escalate_borderline:
+                    from: rule_checks
+                    to: awaiting_human
+                run_final_pass:
+                    from: rule_checks
+                    to: final_pass
+                # Automatic path only. After a human decision, a disagreeing final pass is only recorded.
+                escalate_disagreement:
+                    from: final_pass
+                    to: awaiting_human
+                resume:
+                    from: awaiting_human
+                    to: final_pass
+                decide:
+                    from: final_pass
+                    to: decided

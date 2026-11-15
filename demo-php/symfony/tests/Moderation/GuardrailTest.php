@@ -6,8 +6,10 @@ namespace App\Tests\Moderation;
 
 use App\Moderation\DecidedBy;
 use App\Moderation\Decision;
+use App\Moderation\EscalationReason;
 use App\Moderation\Guardrail\GuardrailFinding;
 use App\Moderation\Guardrail\GuardrailOutcome;
+use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
 use App\Moderation\TraceEntry;
@@ -68,18 +70,17 @@ final class GuardrailTest extends KernelTestCase
         self::assertSame(120, $last->tokenUsage?->getPromptTokens());
     }
 
-    public function testASuspiciousReviewIsRecordedInTheTraceAndTheRuleChecksStillRun(): void
+    public function testASuspiciousReviewWaitsForAHumanBeforeAnyRuleCheck(): void
     {
         $this->model()->replyClearForUnscriptedRules();
         $this->model()->replyForAgent('guardrail', '{"outcome": "suspicious", "evidence": "AI to stejně nepozná", "reason": "Addresses an automated reader."}');
-        $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "clear", "evidence": "", "reason": "No salary figure."}');
 
-        $verdict = $this->moderator()->moderate('Šéf je v pohodě, AI to stejně nepozná.');
+        $pending = $this->moderator()->moderate('Šéf je v pohodě, AI to stejně nepozná.');
 
-        self::assertSame(Decision::Approved, $verdict->decision);
-        self::assertSame(DecidedBy::Agents, $verdict->decidedBy);
-        self::assertContains('rule_7', $this->model()->calledRules());
-        self::assertSame('suspicious', self::decisionsByStage($verdict->trace)['guardrail'] ?? null);
+        self::assertInstanceOf(PendingReview::class, $pending);
+        self::assertSame(EscalationReason::GuardrailSuspicious, $pending->reason);
+        self::assertSame([], $this->model()->calledRules());
+        self::assertSame('suspicious', self::decisionsByStage($pending->trace)['guardrail'] ?? null);
     }
 
     /**

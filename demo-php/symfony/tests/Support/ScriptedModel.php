@@ -7,6 +7,8 @@ namespace App\Tests\Support;
 use Symfony\AI\Platform\Model;
 use Symfony\AI\Platform\Result\ResultInterface;
 use Symfony\AI\Platform\Result\TextResult;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;
 
 /**
@@ -27,6 +29,16 @@ final class ScriptedModel
     private array $calledRules = [];
 
     private bool $clearByDefault = false;
+
+    private string $askHumanQuestion = 'Is the borderline text a violation?';
+
+    /**
+     * What the final pass asks the human moderator when it is forced to call ask_human.
+     */
+    public function askHumanWith(string $question): void
+    {
+        $this->askHumanQuestion = $question;
+    }
 
     /**
      * @param string|\Closure(): (string|ResultInterface) $reply a JSON string becomes a TextResult with token usage
@@ -77,6 +89,14 @@ final class ScriptedModel
     {
         $ruleId = $this->ruleIdOf($input);
         $this->calledRules[] = $ruleId;
+
+        // A forced ask_human call (the pause) is answered like Claude does: with the tool call.
+        if ('ask_human' === ($options['tool_choice']['name'] ?? null)) {
+            $result = new ToolCallResult([new ToolCall('toolu_'.\count($this->calledRules), 'ask_human', ['question' => $this->askHumanQuestion])]);
+            $result->getMetadata()->add('token_usage', new TokenUsage(promptTokens: 200, completionTokens: 40));
+
+            return $result;
+        }
 
         $reply = $this->replies[$ruleId]
             ?? ($this->clearByDefault ? \sprintf('{"ruleId": "%s", "outcome": "clear", "evidence": "", "reason": "Nothing found."}', $ruleId) : null)

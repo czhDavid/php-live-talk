@@ -9,9 +9,9 @@ use App\Moderation\BorderlineRule;
 use App\Moderation\DecidedBy;
 use App\Moderation\Decision;
 use App\Moderation\EscalationReason;
-use App\Moderation\EscalationRequired;
 use App\Moderation\FinalPassAgreement;
 use App\Moderation\FinalPassReview;
+use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
 use App\Moderation\RuleFinding;
@@ -29,6 +29,7 @@ final class ReviewModeratorTest extends KernelTestCase
     {
         // Each test scripts only the agents it is about; every other rule agent finds nothing
         // and the final pass agrees.
+        self::getContainer()->get('cache.pending_reviews')->clear();
         $this->model()->replyClearForUnscriptedRules();
     }
 
@@ -178,7 +179,7 @@ final class ReviewModeratorTest extends KernelTestCase
             [new BorderlineRule('rule_7', 'kolem čtyřiceti', 'Approximate figure.', BorderlineResolution::NotReviewed)],
             $escalation->borderline,
         );
-        self::assertSame('rule_11', $escalation->trace[array_key_last($escalation->trace)]->stage);
+        self::assertSame(['rule_11', 'human_review'], array_map(static fn ($entry) => $entry->stage, \array_slice($escalation->trace, -2)));
     }
 
     public function testABorderlineFindingNextToAViolationEscalatesWithARejectedProvisionalDecision(): void
@@ -215,7 +216,8 @@ final class ReviewModeratorTest extends KernelTestCase
 
         self::assertSame(EscalationReason::FinalPassDisagreed, $escalation->reason);
         self::assertSame(Decision::Approved, $escalation->provisionalDecision);
-        $finalPass = $escalation->trace[array_key_last($escalation->trace)];
+        // The automatic final pass, then the pause for a human.
+        $finalPass = $escalation->trace[array_key_last($escalation->trace) - 1];
         self::assertSame('final_pass', $finalPass->stage);
         self::assertSame('disagree', $finalPass->decision);
         self::assertEquals(
@@ -300,10 +302,10 @@ final class ReviewModeratorTest extends KernelTestCase
         return $outcome;
     }
 
-    private function escalationFor(string $review): EscalationRequired
+    private function escalationFor(string $review): PendingReview
     {
         $outcome = $this->moderator()->moderate($review);
-        self::assertInstanceOf(EscalationRequired::class, $outcome);
+        self::assertInstanceOf(PendingReview::class, $outcome);
 
         return $outcome;
     }

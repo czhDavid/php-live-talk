@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Moderation;
 
 /**
- * What ReviewModerator::moderate() returns: a Verdict, or EscalationRequired when the review
- * needs a human look. Ticket 05 turns the escalation into a real pending review.
+ * What ReviewModerator::moderate() returns: a Verdict, or a HumanReview\PendingReview when the
+ * review waits for a human moderator.
  */
 interface ModerationOutcome
 {
