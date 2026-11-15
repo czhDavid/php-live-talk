@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Command;
 
 use App\Tests\Support\ScriptedModel;
+use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Result\ToolCallResult;
+use Symfony\AI\Platform\TraceablePlatform;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Command\Command;
@@ -45,6 +47,43 @@ final class ShopChatCommandTest extends KernelTestCase
 
         self::assertSame(Command::FAILURE, $tester->getStatusCode());
         self::assertStringContainsString('Bedrock is down.', $tester->getDisplay());
+    }
+
+    public function testItPrintsTheConversationIdAndContinuesThatConversationWithTheConversationOption(): void
+    {
+        $tester = $this->commandTester();
+        self::getContainer()->get(ScriptedModel::class)->replyInSequenceForAgent(
+            'shopping_assistant',
+            'The navy v-neck is a classic.',
+            'The white v-neck is brighter.',
+        );
+
+        $tester->execute(['message' => 'Pick me a v-neck t-shirt']);
+        $tester->assertCommandIsSuccessful();
+        self::assertSame(1, preg_match('/Conversation: (\S+)/', $tester->getDisplay(), $match), $tester->getDisplay());
+        $conversationId = $match[1];
+        self::assertStringContainsString('--conversation='.$conversationId, $tester->getDisplay());
+
+        $tester->execute(['message' => 'Something brighter?', '--conversation' => $conversationId]);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertStringContainsString('The white v-neck is brighter.', $tester->getDisplay());
+        self::assertStringContainsString('Conversation: '.$conversationId, $tester->getDisplay());
+        $platform = self::getContainer()->get('ai.platform.bedrock.default');
+        self::assertInstanceOf(TraceablePlatform::class, $platform);
+        $secondRequest = $platform->getCalls()[1]['input'];
+        self::assertInstanceOf(MessageBag::class, $secondRequest);
+        self::assertCount(3, $secondRequest->withoutSystemMessage(), 'the earlier exchange and the follow-up');
+    }
+
+    public function testItFailsOnAMalformedConversationId(): void
+    {
+        $tester = $this->commandTester();
+
+        $tester->execute(['message' => 'Something brighter?', '--conversation' => 'nope']);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('"nope" is not a conversation id.', $tester->getDisplay());
     }
 
     private function commandTester(): CommandTester

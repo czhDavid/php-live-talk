@@ -6,9 +6,11 @@ namespace App\Tests\Shopping;
 
 use App\Shopping\ShoppingAssistant;
 use App\Tests\Support\ScriptedModel;
+use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
 use Symfony\AI\Platform\Tool\Tool;
 use Symfony\AI\Platform\TraceablePlatform;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Uid\Uuid;
 
 final class ShoppingAssistantConfigurationTest extends KernelTestCase
 {
@@ -50,6 +52,20 @@ final class ShoppingAssistantConfigurationTest extends KernelTestCase
         $system = (string) $request['input']->getSystemMessage()?->getContent();
         self::assertStringStartsWith('AGENT_ID: shopping_assistant', $system);
         self::assertStringContainsString('check_stock', $system);
+    }
+
+    public function testTheAgentKeepsConversationsInTheShoppingConversationsMessageStore(): void
+    {
+        self::getContainer()->get(ScriptedModel::class)->replyForAgent('shopping_assistant', 'Which size do you wear?');
+        $turn = self::getContainer()->get(ShoppingAssistant::class)->chat('Pick me a t-shirt');
+
+        $store = self::getContainer()->get('ai.message_store.cache.shopping_conversations');
+        self::assertInstanceOf(MessageStoreInterface::class, $store);
+        $stored = $store->load(Uuid::fromString($turn->conversationId));
+        self::assertSame(
+            ['Pick me a t-shirt', 'Which size do you wear?'],
+            array_map(static fn ($message): ?string => $message->asText(), $stored->withoutSystemMessage()->getMessages()),
+        );
     }
 
     /**

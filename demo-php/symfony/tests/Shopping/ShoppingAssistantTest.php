@@ -118,9 +118,108 @@ final class ShoppingAssistantTest extends KernelTestCase
         $this->chat('Pick me a t-shirt');
     }
 
-    private function chat(string $message): ChatTurn
+    public function testASecondTurnWithTheSameConversationIdSendsTheEarlierExchangeToTheModel(): void
     {
-        return self::getContainer()->get(ShoppingAssistant::class)->chat($message);
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            'The navy v-neck is a classic.',
+            'The white v-neck is brighter.',
+        );
+
+        $first = $this->chat('Pick me a v-neck t-shirt');
+        $second = $this->chat('Something brighter?', $first->conversationId);
+
+        self::assertSame('The white v-neck is brighter.', $second->reply);
+        self::assertSame($first->conversationId, $second->conversationId);
+        self::assertSame(
+            [['user', 'Pick me a v-neck t-shirt'], ['assistant', 'The navy v-neck is a classic.'], ['user', 'Something brighter?']],
+            self::conversationOf($this->platform()->getCalls()[1]['input']),
+        );
+    }
+
+    public function testAContinuedTurnTracesOnlyItsOwnToolCallsNotTheStoredOnes(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('search_catalog', ['cut' => 'v_neck']),
+            'We have v-necks in five colours.',
+            self::toolCall('check_stock', ['cut' => 'v_neck', 'color' => 'white', 'size' => 'L']),
+            'The white v-neck is in stock in L.',
+        );
+
+        $first = $this->chat('Pick me a v-neck t-shirt');
+        $second = $this->chat('Do you have the white one in L?', $first->conversationId);
+
+        self::assertSame(['search_catalog'], array_map(static fn ($call): string => $call->name, $first->toolCalls));
+        self::assertCount(1, $second->toolCalls);
+        self::assertSame('check_stock', $second->toolCalls[0]->name);
+        self::assertSame(['cut' => 'v_neck', 'color' => 'white', 'size' => 'L'], $second->toolCalls[0]->arguments);
+        self::assertNotNull($second->toolCalls[0]->result);
+    }
+
+    public function testATurnWithoutAConversationIdStartsANewEmptyConversation(): void
+    {
+        $this->model()->replyInSequenceForAgent('shopping_assistant', 'The navy v-neck is a classic.', 'Which size do you wear?');
+
+        $first = $this->chat('Pick me a v-neck t-shirt');
+        $second = $this->chat('Pick me a crew neck t-shirt');
+
+        self::assertNotSame($first->conversationId, $second->conversationId);
+        self::assertSame([['user', 'Pick me a crew neck t-shirt']], self::conversationOf($this->platform()->getCalls()[1]['input']));
+    }
+
+    public function testTwoConversationsDoNotShareHistory(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            'The navy v-neck is a classic.',
+            'The black crew neck goes with everything.',
+            'The white v-neck is brighter.',
+            'The grey crew neck is a bit lighter.',
+        );
+
+        $vNeck = $this->chat('Pick me a v-neck t-shirt');
+        $crew = $this->chat('Pick me a crew neck t-shirt');
+        $this->chat('Something brighter?', $vNeck->conversationId);
+        $this->chat('Something lighter?', $crew->conversationId);
+
+        $calls = $this->platform()->getCalls();
+        self::assertSame(
+            [['user', 'Pick me a v-neck t-shirt'], ['assistant', 'The navy v-neck is a classic.'], ['user', 'Something brighter?']],
+            self::conversationOf($calls[2]['input']),
+        );
+        self::assertSame(
+            [['user', 'Pick me a crew neck t-shirt'], ['assistant', 'The black crew neck goes with everything.'], ['user', 'Something lighter?']],
+            self::conversationOf($calls[3]['input']),
+        );
+    }
+
+    public function testAMalformedConversationIdIsRejected(): void
+    {
+        $this->expectException(ShoppingAssistantException::class);
+        $this->expectExceptionMessage('"not-a-conversation" is not a conversation id.');
+
+        $this->chat('Something brighter?', 'not-a-conversation');
+    }
+
+    private function chat(string $message, ?string $conversationId = null): ChatTurn
+    {
+        return self::getContainer()->get(ShoppingAssistant::class)->chat($message, $conversationId);
+    }
+
+    /**
+     * The non-system messages of a model request as [role, text] pairs.
+     *
+     * @return list<array{string, string|null}>
+     */
+    private static function conversationOf(mixed $input): array
+    {
+        self::assertInstanceOf(MessageBag::class, $input);
+
+        return array_map(
+            static fn ($message): array => [$message->getRole()->value, $message->asText()],
+            $input->withoutSystemMessage()->getMessages(),
+        );
     }
 
     /**

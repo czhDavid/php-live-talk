@@ -141,6 +141,9 @@ ai:
                 - 'App\Shopping\Tool\CheckStock'
             fault_tolerant_toolbox: true
             max_tool_calls: 10
+            # Continues the conversation stored under the message bag's id (the conversation id) and saves it
+            # after each tool round and at the end of the turn. See `shopping_conversations` below.
+            message_store: ai.message_store.cache.shopping_conversations
 
     # Paused moderation runs (pending reviews): the final pass's message bag, ending in the unanswered
     # `ask_human` tool call. ReviewModerator saves and loads it itself rather than through an agent's
@@ -152,5 +155,10 @@ ai:
             pending_reviews:
                 service: cache.pending_reviews
                 ttl: 3153600000
+            # Shopping assistant conversations, keyed by conversation id (the message bag id). Cache bridge,
+            # no Doctrine. A conversation nobody continues for 2 hours expires; each turn renews it.
+            shopping_conversations:
+                service: cache.shopping_conversations
+                ttl: 7200
     # see https://symfony.com/doc/current/ai/components/store.html
     store:

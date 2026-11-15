@@ -11,6 +11,8 @@ use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\ToolCallMessage;
 use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Uid\UuidV7;
 
 /**
  * The single entry point to the shopping assistant agent (ai.yaml `shopping_assistant`), for the
@@ -26,15 +28,22 @@ final readonly class ShoppingAssistant
     }
 
     /**
-     * @throws ShoppingAssistantException when the model call or the agent run fails
+     * @param string|null $conversationId the id of an earlier turn to continue that conversation; null starts a new one
+     *
+     * @throws ShoppingAssistantException when the conversation id is not one, or the model call or the agent run fails
      */
-    public function chat(string $message): ChatTurn
+    public function chat(string $message, ?string $conversationId = null): ChatTurn
     {
         $userMessage = Message::ofUser($message);
+        // The agent's message store (ai.yaml) keeps the conversation under the message bag's id, prepends
+        // the stored messages to this one and saves the result.
+        $input = null === $conversationId
+            ? new MessageBag($userMessage)
+            : MessageBag::forId(self::conversationUid($conversationId), $userMessage);
         $this->failures->reset();
 
         try {
-            $execution = $this->agent->call(new MessageBag($userMessage));
+            $execution = $this->agent->call($input);
             // asText() picks the text part of a multi-part (thinking + text) reply.
             $reply = $execution->asText();
             $messages = $execution->getMessages();
@@ -42,7 +51,17 @@ final readonly class ShoppingAssistant
             throw ShoppingAssistantException::fromAgentFailure($e);
         }
 
-        return new ChatTurn($reply, $this->toolCallsAfter($userMessage, $messages));
+        return new ChatTurn($reply, $this->toolCallsAfter($userMessage, $messages), $input->getId()->toRfc4122());
+    }
+
+    private static function conversationUid(string $conversationId): UuidV7
+    {
+        $uid = Uuid::isValid($conversationId) ? Uuid::fromString($conversationId) : null;
+        if (!$uid instanceof UuidV7) {
+            throw ShoppingAssistantException::unknownConversation($conversationId);
+        }
+
+        return $uid;
     }
 
     /**
