@@ -20,6 +20,8 @@
             none
         {%- endif -%}
     </dd>
+    <dt>rule engine</dt>
+    <dd>{{ (config.engine ?? 'agents') == 'laya' ? 'Laya decision model' : 'Claude rule agents' }}</dd>
     <dt>prompts</dt>
     <dd>{{ (config.promptHashes ?? {})|length }} files{% if config.aiConfigHash ?? null %} · ai.yaml <code>{{ config.aiConfigHash|slice(0, 12) }}</code>{% endif %}</dd>
     {% if run.models is not empty %}

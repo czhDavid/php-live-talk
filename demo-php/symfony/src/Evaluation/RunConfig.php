@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Evaluation;
 
 use App\Evaluation\Enum\EvaluationMode;
+use App\Moderation\Enum\RuleEngine;
 
 /**
  * The configuration snapshot of an evaluation run, taken when it starts: config.json, and the
@@ -18,6 +19,7 @@ final readonly class RunConfig
      * @param array<string, string>                             $promptHashes       prompt file => sha256
      * @param array<string, array{input: float, output: float}> $prices             USD per million tokens, by model id fragment
      * @param ?string                                           $replayOf           the recorded run a replay re-scores
+     * @param RuleEngine                                        $engine             what checked the rules (Claude agents or Laya)
      */
     public function __construct(
         public string $runId,
@@ -35,11 +37,13 @@ final readonly class RunConfig
         public EvaluationMode $mode = EvaluationMode::Live,
         public ?string $replayOf = null,
         public array $prices = [],
+        public RuleEngine $engine = RuleEngine::Agents,
     ) {
     }
 
     /**
-     * A run's config.json. Runs started before record/replay have no mode, replayOf or prices.
+     * A run's config.json. Runs started before record/replay have no mode, replayOf or prices; runs
+     * started before the Laya variant have no engine (they used the Claude rule agents).
      *
      * @param array<array-key, mixed> $data
      *
@@ -72,6 +76,7 @@ final readonly class RunConfig
             mode: EvaluationMode::tryFrom($optionalString('mode') ?? '') ?? EvaluationMode::Live,
             replayOf: $optionalString('replayOf'),
             prices: $prices,
+            engine: RuleEngine::tryFrom($optionalString('engine') ?? '') ?? RuleEngine::Agents,
         );
     }
 
@@ -98,6 +103,7 @@ final readonly class RunConfig
             'mode' => $this->mode->value,
             'replayOf' => $this->replayOf,
             'prices' => $this->prices,
+            'engine' => $this->engine->value,
         ];
     }
 }

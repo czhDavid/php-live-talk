@@ -15,6 +15,7 @@ use App\Evaluation\Enum\EvaluationMode;
 use App\Evaluation\Enum\Outcome;
 use App\Evaluation\Replay\RecordReplayTransport;
 use App\Evaluation\Replay\ReplayException;
+use App\Moderation\Enum\RuleEngine;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
@@ -51,6 +52,8 @@ final readonly class Evaluation
         private string $promptsDir,
         #[Autowire('%kernel.project_dir%/config/packages/ai.yaml')]
         private string $aiConfigFile,
+        #[Autowire('%kernel.project_dir%/config/laya.yaml')]
+        private string $layaConfigFile,
     ) {
     }
 
@@ -59,16 +62,21 @@ final readonly class Evaluation
      *
      * @param ?callable(EvaluationRow, string): void $onRow called with each finished row and the run id
      *
-     * @throws DatasetException when the dataset or the corrections file is malformed
+     * @throws DatasetException    when the dataset or the corrections file is malformed
+     * @throws EvaluationException when a Laya run asks to be recorded
      */
     public function run(EvaluationRequest $request, ?callable $onRow = null): EvaluationReport
     {
         if (EvaluationMode::Replay === $request->mode) {
             throw new \InvalidArgumentException('A replay starts from a recorded run: use Evaluation::replay().');
         }
+        if (EvaluationMode::Record === $request->mode && RuleEngine::Laya === $request->engine) {
+            // The cassettes record the Bedrock transport only; a replay would still call Ollama live.
+            throw new EvaluationException('A Laya run cannot be recorded: the cassettes hold only the Claude (Bedrock) calls, so a replay would still call Ollama. Run it live.');
+        }
         $dataset = $this->loader->load($request->datasetPath, $request->correctionsPath);
 
-        return $this->start($dataset, $request->datasetPath, $request->correctionsPath, $request->selection->withSeedForSample(), $request->mode, null, $onRow);
+        return $this->start($dataset, $request->datasetPath, $request->correctionsPath, $request->selection->withSeedForSample(), $request->mode, $request->engine, null, $onRow);
     }
 
     /**
@@ -87,7 +95,7 @@ final readonly class Evaluation
         if (EvaluationMode::Record !== $recorded->mode) {
             throw new EvaluationException(\sprintf('Run "%s" was not recorded (mode: %s); only a run started with --record can be replayed.', $recordedRunId, $recorded->mode->value));
         }
-        if ([$recorded->promptHashes, $recorded->aiConfigHash] != array_values($this->promptSnapshot())) {
+        if ([$recorded->promptHashes, $recorded->aiConfigHash] != array_values($this->promptSnapshot($recorded->engine))) {
             throw new ReplayException(\sprintf('Cannot replay run "%s": the prompts or ai.yaml changed since it was recorded, so the recorded responses no longer answer the current requests. Record a new run (--record).', $recordedRunId));
         }
         $dataset = $this->loader->load($recorded->datasetPath, $recorded->correctionsPath);
@@ -103,7 +111,7 @@ final readonly class Evaluation
             throw new ReplayException(\sprintf('Cannot replay run "%s": %d selected example(s) were never recorded (the recording was interrupted). Resume it first (--resume=%s).', $recordedRunId, \count($missing), $recordedRunId));
         }
 
-        return $this->start($dataset, $recorded->datasetPath, $recorded->correctionsPath, $recorded->selection, EvaluationMode::Replay, $recordedRunId, $onRow);
+        return $this->start($dataset, $recorded->datasetPath, $recorded->correctionsPath, $recorded->selection, EvaluationMode::Replay, $recorded->engine, $recordedRunId, $onRow);
     }
 
     /**
@@ -134,12 +142,12 @@ final readonly class Evaluation
     /**
      * @param ?callable(EvaluationRow, string): void $onRow
      */
-    private function start(Dataset $dataset, string $datasetPath, ?string $correctionsPath, Selection $selection, EvaluationMode $mode, ?string $replayOf, ?callable $onRow): EvaluationReport
+    private function start(Dataset $dataset, string $datasetPath, ?string $correctionsPath, Selection $selection, EvaluationMode $mode, RuleEngine $engine, ?string $replayOf, ?callable $onRow): EvaluationReport
     {
         [$examples, $selection] = Sampler::draw($dataset->examples, $selection);
 
         $runId = (new \DateTimeImmutable())->format('Ymd-His').'-'.bin2hex(random_bytes(3));
-        $snapshot = $this->promptSnapshot();
+        $snapshot = $this->promptSnapshot($engine);
         $config = new RunConfig(
             runId: $runId,
             startedAt: (new \DateTimeImmutable())->format(\DATE_ATOM),
@@ -156,6 +164,7 @@ final readonly class Evaluation
             mode: $mode,
             replayOf: $replayOf,
             prices: $this->prices->all(),
+            engine: $engine,
         );
         $directory = $this->reports->create($config);
 
@@ -176,7 +185,7 @@ final readonly class Evaluation
             EvaluationMode::Replay => $this->reports->directory($config->replayOf ?? throw new EvaluationException(\sprintf('Replay run "%s" names no recorded run.', $runId))).'/'.self::CASSETTES,
             EvaluationMode::Live => null,
         };
-        $moderator = $this->moderators->create();
+        $moderator = $this->moderators->create($config->engine);
         $rows = [];
         $models = [];
 
@@ -300,17 +309,20 @@ final readonly class Evaluation
 
     /**
      * Prompt-file and ai.yaml hashes: a run's numbers only mean something for the prompts and
-     * models it ran with.
+     * models it ran with. A Laya run also hashes laya.yaml (its questions and thresholds).
      *
      * @return array{promptHashes: array<string, string>, aiConfigHash: string}
      */
-    private function promptSnapshot(): array
+    private function promptSnapshot(RuleEngine $engine): array
     {
         $hashes = [];
         foreach (glob($this->promptsDir.'/*.md') ?: [] as $file) {
             $hashes[basename($file)] = (string) hash_file('sha256', $file);
         }
         uksort($hashes, strnatcmp(...));
+        if (RuleEngine::Laya === $engine) {
+            $hashes[basename($this->layaConfigFile)] = (string) hash_file('sha256', $this->layaConfigFile);
+        }
 
         return ['promptHashes' => $hashes, 'aiConfigHash' => (string) hash_file('sha256', $this->aiConfigFile)];
     }
@@ -320,7 +332,7 @@ final readonly class Evaluation
         $changed = array_keys(array_filter([
             'the dataset' => $config->datasetHash !== $dataset->hash,
             'the label corrections' => $config->correctionsHash !== $dataset->correctionsHash,
-            'the prompts or ai.yaml' => [$config->promptHashes, $config->aiConfigHash] != array_values($this->promptSnapshot()),
+            'the prompts, ai.yaml or laya.yaml' => [$config->promptHashes, $config->aiConfigHash] != array_values($this->promptSnapshot($config->engine)),
         ]));
         if ([] !== $changed) {
             throw new EvaluationException(\sprintf('Cannot resume: %s changed since the run started. Start a new run instead.', implode(', ', $changed)));

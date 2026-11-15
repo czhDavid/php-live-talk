@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Command;
 
 use App\Tests\Support\FakeBedrock;
+use App\Tests\Support\ScriptedLaya;
 use App\Tests\Support\ScriptedModel;
 use App\Tests\Support\SwitchablePlatform;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -141,6 +142,34 @@ final class EvaluateCommandTest extends KernelTestCase
 
         self::assertSame(Command::FAILURE, $tester->getStatusCode());
         self::assertStringContainsString('row 2 (line 2): unknown status "WAITING"', $tester->getDisplay());
+    }
+
+    public function testItEvaluatesWithLayaCheckingTheRulesAndResumesWithLaya(): void
+    {
+        $laya = self::getContainer()->get(ScriptedLaya::class);
+        $tester = $this->command();
+
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--limit' => '2', '--engine' => 'laya']);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertMatchesRegularExpression('/Rule engine[\s|]+Laya decision model/', $tester->getDisplay());
+        self::assertNotSame([], $laya->calledRules());
+        preg_match('/Run id[\s|]+(\S+)/', $tester->getDisplay(), $match);
+
+        $resumed = $this->command();
+        $resumed->execute(['--resume' => $match[1]]);
+
+        $resumed->assertCommandIsSuccessful();
+        self::assertMatchesRegularExpression('/Rule engine[\s|]+Laya decision model/', $resumed->getDisplay());
+    }
+
+    public function testALayaRunCannotBeRecorded(): void
+    {
+        $tester = $this->command();
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--limit' => '1', '--engine' => 'laya', '--record' => true]);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('A Laya run cannot be recorded', $tester->getDisplay());
     }
 
     public function testASeedWithoutASampleIsInvalid(): void

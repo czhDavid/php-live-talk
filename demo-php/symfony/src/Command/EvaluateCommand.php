@@ -14,6 +14,7 @@ use App\Evaluation\EvaluationRow;
 use App\Evaluation\LengthBucket;
 use App\Evaluation\RunConfig;
 use App\Evaluation\Selection;
+use App\Moderation\Enum\RuleEngine;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
@@ -61,7 +62,14 @@ final readonly class EvaluateCommand
         bool $record = false,
         #[Option(description: 'Re-score a recorded run by its id with no model calls; the examples come from that run')]
         ?string $replay = null,
+        #[Option(description: 'What checks the rules: "agents" (Claude rule agents) or "laya" (local Laya decision model)')]
+        RuleEngine $engine = RuleEngine::Agents,
     ): int {
+        if (RuleEngine::Agents !== $engine && (null !== $replay || null !== $resume)) {
+            $io->error('--resume and --replay take the engine from the run; drop --engine.');
+
+            return Command::INVALID;
+        }
         if (null !== $replay && (null !== $dataset || null !== $corrections || $noCorrections || null !== $limit || null !== $sample || null !== $seed || $stratify || null !== $resume || $record)) {
             $io->error('--replay takes no other options: the dataset, corrections and examples come from the recorded run.');
 
@@ -103,6 +111,7 @@ final readonly class EvaluateCommand
                     $noCorrections ? null : ($corrections ?? $this->defaultCorrections),
                     new Selection($limit, $sample, $seed, $stratify),
                     $record ? EvaluationMode::Record : EvaluationMode::Live,
+                    $engine,
                 ), $onRow),
             };
         } catch (DatasetException|EvaluationException $e) {
@@ -132,10 +141,11 @@ final readonly class EvaluateCommand
 
         $io->title('Evaluation (fills a Symfony AI gap: no evaluation runner in Symfony AI)');
         $io->horizontalTable(
-            ['Run id', 'Mode', 'Report', 'Sample', 'Examples', 'Errors', 'Duplicates dropped', 'Corrections applied', 'Agreement', 'Rejection precision', 'Rejection recall', 'Rejection F1', 'False-rejection rate', 'Missed-violation rate', 'Escalation rate', 'Automatic accuracy', 'Guardrail false positives (blocked or suspicious)', 'Tokens in / out', 'Estimated cost', 'Latency p50 / p95'],
+            ['Run id', 'Mode', 'Rule engine', 'Report', 'Sample', 'Examples', 'Errors', 'Duplicates dropped', 'Corrections applied', 'Agreement', 'Rejection precision', 'Rejection recall', 'Rejection F1', 'False-rejection rate', 'Missed-violation rate', 'Escalation rate', 'Automatic accuracy', 'Guardrail false positives (blocked or suspicious)', 'Tokens in / out', 'Estimated cost', 'Latency p50 / p95'],
             [[
                 $report->runId,
                 self::mode($config),
+                $config->engine->label(),
                 $report->directory,
                 self::sample($config),
                 $m->examples,
