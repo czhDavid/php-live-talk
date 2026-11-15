@@ -22,12 +22,23 @@ final class ScriptedModel
     /** @var list<string> */
     private array $calledRules = [];
 
+    private bool $clearByDefault = false;
+
     /**
      * @param string|\Closure(): (string|ResultInterface) $reply a JSON string becomes a TextResult with token usage
      */
     public function replyForRule(string $ruleId, string|\Closure $reply): void
     {
         $this->replies[$ruleId] = $reply;
+    }
+
+    /**
+     * Rules without a scripted reply return a "clear" finding instead of failing, so a test
+     * only scripts the rules it is about.
+     */
+    public function replyClearForUnscriptedRules(): void
+    {
+        $this->clearByDefault = true;
     }
 
     /**
@@ -47,7 +58,9 @@ final class ScriptedModel
         $ruleId = $this->ruleIdOf($input);
         $this->calledRules[] = $ruleId;
 
-        $reply = $this->replies[$ruleId] ?? throw new \LogicException(\sprintf('No scripted reply for "%s".', $ruleId));
+        $reply = $this->replies[$ruleId]
+            ?? ($this->clearByDefault ? \sprintf('{"ruleId": "%s", "outcome": "clear", "evidence": "", "reason": "Nothing found."}', $ruleId) : null)
+            ?? throw new \LogicException(\sprintf('No scripted reply for "%s".', $ruleId));
 
         if ($reply instanceof \Closure) {
             $reply = $reply();
