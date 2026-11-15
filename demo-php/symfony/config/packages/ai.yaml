@@ -137,10 +137,15 @@ ai:
             prompt:
                 file: '%kernel.project_dir%/config/prompts/shopping_assistant.md'
             tools:
+                - 'App\Shopping\Tool\ListPurchaseHistory'
                 - 'App\Shopping\Tool\SearchCatalog'
                 - 'App\Shopping\Tool\CheckStock'
             fault_tolerant_toolbox: true
             max_tool_calls: 10
+            # The current customer's profile and preferences, put in front of the system prompt by
+            # Symfony AI's MemoryInputProcessor on every call.
+            memory:
+                service: 'App\Shopping\Customer\CustomerMemoryProvider'
 
     # Paused moderation runs (pending reviews): the final pass's message bag, ending in the unanswered
     # `ask_human` tool call. ReviewModerator saves and loads it itself rather than through an agent's

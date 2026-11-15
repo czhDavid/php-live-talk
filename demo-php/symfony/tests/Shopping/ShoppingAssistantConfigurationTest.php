@@ -12,7 +12,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class ShoppingAssistantConfigurationTest extends KernelTestCase
 {
-    public function testTheModelIsOfferedExactlyTheCatalogToolsWithEnumConstrainedParameters(): void
+    public function testTheModelIsOfferedExactlyTheThreeShopToolsWithEnumConstrainedParameters(): void
     {
         $tools = $this->firstRequest()['options']['tools'] ?? null;
         self::assertIsArray($tools);
@@ -22,7 +22,8 @@ final class ShoppingAssistantConfigurationTest extends KernelTestCase
             self::assertInstanceOf(Tool::class, $tool);
             $byName[$tool->getName()] = $tool->getParameters();
         }
-        self::assertSame(['search_catalog', 'check_stock'], array_keys($byName));
+        self::assertSame(['purchase_history', 'search_catalog', 'check_stock'], array_keys($byName));
+        self::assertSame([], $byName['purchase_history'] ?? [], 'purchase_history takes no arguments: the customer never comes from the model');
 
         $search = $byName['search_catalog'];
         self::assertIsArray($search);
@@ -48,8 +49,18 @@ final class ShoppingAssistantConfigurationTest extends KernelTestCase
         self::assertArrayHasKey('max_tokens', $options);
 
         $system = (string) $request['input']->getSystemMessage()?->getContent();
-        self::assertStringStartsWith('AGENT_ID: shopping_assistant', $system);
+        self::assertStringContainsString("# System Prompt\n\nAGENT_ID: shopping_assistant", $system);
         self::assertStringContainsString('check_stock', $system);
+        self::assertStringContainsString('purchase_history', $system);
+    }
+
+    public function testTheCustomerMemoryProviderPutsTheCustomerProfileInFrontOfTheSystemPrompt(): void
+    {
+        $system = (string) $this->firstRequest()['input']->getSystemMessage()?->getContent();
+
+        self::assertStringStartsWith('# Conversation Memory', $system, 'added by Symfony AI\'s MemoryInputProcessor');
+        self::assertStringContainsString("## Current customer\nName: Maya\nT-shirt size: M\nFit: regular\nStyle preferences: Prefers v-necks.", $system);
+        self::assertLessThan(strpos($system, '# System Prompt'), strpos($system, '## Current customer'));
     }
 
     /**
@@ -58,7 +69,7 @@ final class ShoppingAssistantConfigurationTest extends KernelTestCase
     private function firstRequest(): array
     {
         self::getContainer()->get(ScriptedModel::class)->replyForAgent('shopping_assistant', 'Which size do you wear?');
-        self::getContainer()->get(ShoppingAssistant::class)->chat('Pick me a t-shirt');
+        self::getContainer()->get(ShoppingAssistant::class)->chat('maya', 'Pick me a t-shirt');
 
         $platform = self::getContainer()->get('ai.platform.bedrock.default');
         self::assertInstanceOf(TraceablePlatform::class, $platform);

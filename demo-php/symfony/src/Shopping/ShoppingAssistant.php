@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Shopping;
 
+use App\Shopping\Customer\CurrentCustomer;
+use App\Shopping\Customer\CustomerRepository;
+use App\Shopping\Customer\UnknownCustomerException;
 use Symfony\AI\Agent\AgentInterface;
 use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\Message;
@@ -22,14 +25,20 @@ final readonly class ShoppingAssistant
         #[Autowire(service: 'ai.agent.shopping_assistant')]
         private AgentInterface $agent,
         private ToolCallFailures $failures,
+        private CustomerRepository $customers,
+        private CurrentCustomer $currentCustomer,
     ) {
     }
 
     /**
+     * @throws UnknownCustomerException   when there is no customer with that id
      * @throws ShoppingAssistantException when the model call or the agent run fails
      */
-    public function chat(string $message): ChatTurn
+    public function chat(string $customerId, string $message): ChatTurn
     {
+        // The purchase_history tool and the memory provider read the customer from here, never from
+        // model arguments (CurrentCustomer fills a Symfony AI gap).
+        $this->currentCustomer->set($this->customers->get($customerId));
         $userMessage = Message::ofUser($message);
         $this->failures->reset();
 

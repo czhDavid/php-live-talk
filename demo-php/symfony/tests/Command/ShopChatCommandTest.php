@@ -24,7 +24,7 @@ final class ShopChatCommandTest extends KernelTestCase
             'The green v-neck is sold out in M; try the navy one.',
         );
 
-        $tester->execute(['message' => 'Pick me a v-neck t-shirt in M']);
+        $tester->execute(['customer' => 'maya', 'message' => 'Pick me a v-neck t-shirt in M']);
 
         $tester->assertCommandIsSuccessful();
         $display = $tester->getDisplay();
@@ -41,10 +41,20 @@ final class ShopChatCommandTest extends KernelTestCase
         $tester = $this->commandTester();
         self::getContainer()->get(ScriptedModel::class)->replyForAgent('shopping_assistant', static fn (): never => throw new \RuntimeException('Bedrock is down.'));
 
-        $tester->execute(['message' => 'Pick me a t-shirt']);
+        $tester->execute(['customer' => 'maya', 'message' => 'Pick me a t-shirt']);
 
         self::assertSame(Command::FAILURE, $tester->getStatusCode());
         self::assertStringContainsString('Bedrock is down.', $tester->getDisplay());
+    }
+
+    public function testItReportsAnUnknownCustomerCleanly(): void
+    {
+        $tester = $this->commandTester();
+
+        $tester->execute(['customer' => 'nobody', 'message' => 'Pick me a t-shirt']);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('There is no customer "nobody".', $tester->getDisplay());
     }
 
     private function commandTester(): CommandTester

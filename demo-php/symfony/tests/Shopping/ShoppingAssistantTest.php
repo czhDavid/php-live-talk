@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Shopping;
 
 use App\Shopping\ChatTurn;
+use App\Shopping\Customer\UnknownCustomerException;
 use App\Shopping\ShoppingAssistant;
 use App\Shopping\ShoppingAssistantException;
 use App\Tests\Support\ScriptedModel;
@@ -108,6 +109,90 @@ final class ShoppingAssistantTest extends KernelTestCase
         self::assertSame([], $turn->toolCalls);
     }
 
+    public function testTheRequestSentToTheModelCarriesTheCurrentCustomersMemory(): void
+    {
+        $this->model()->replyForAgent('shopping_assistant', 'Hi Maya!');
+
+        $this->chat('Pick me a new t-shirt', 'maya');
+
+        $system = $this->systemPromptOfRequest(0);
+        self::assertStringContainsString('# Conversation Memory', $system, 'Symfony AI\'s MemoryInputProcessor added the memory');
+        self::assertStringContainsString('Maya', $system);
+        self::assertStringContainsString('T-shirt size: M', $system);
+        self::assertStringContainsString('Fit: regular', $system);
+        self::assertStringContainsString('Prefers v-necks', $system);
+        self::assertStringContainsString('AGENT_ID: shopping_assistant', $system, 'the system prompt is still there');
+
+        $this->model()->replyForAgent('shopping_assistant', 'Hi Tom!');
+        $this->chat('Pick me a new t-shirt', 'tom');
+
+        $system = $this->systemPromptOfRequest(1);
+        self::assertStringContainsString('Tom', $system);
+        self::assertStringContainsString('T-shirt size: L', $system);
+        self::assertStringNotContainsString('Maya', $system, 'only the current customer\'s memory');
+    }
+
+    public function testPurchaseHistoryReturnsOnlyTheCurrentCustomersPurchasesIncludingReturns(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('purchase_history', []),
+            'You returned a crew neck as too tight.',
+        );
+
+        $turn = $this->chat('What did I buy before?', 'maya');
+
+        self::assertCount(1, $turn->toolCalls);
+        self::assertSame('purchase_history', $turn->toolCalls[0]->name);
+        self::assertSame([], $turn->toolCalls[0]->arguments, 'the customer is never a model-supplied argument');
+        self::assertNull($turn->toolCalls[0]->error);
+        self::assertSame([
+            ['date' => '2025-03-14', 'cut' => 'v_neck', 'color' => 'navy', 'size' => 'M', 'price' => '€24.90', 'kept' => true, 'return_reason' => null],
+            ['date' => '2025-06-02', 'cut' => 'classic_crew', 'color' => 'white', 'size' => 'M', 'price' => '€19.90', 'kept' => false, 'return_reason' => 'Too tight across the chest and shoulders.'],
+            ['date' => '2025-09-21', 'cut' => 'v_neck', 'color' => 'grey', 'size' => 'M', 'price' => '€24.90', 'kept' => true, 'return_reason' => null],
+        ], self::decode($turn->toolCalls[0]->result));
+
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('purchase_history', []),
+            'You own navy, black and grey crew necks.',
+        );
+
+        $turn = $this->chat('What did I buy before?', 'tom');
+
+        self::assertSame([
+            ['date' => '2024-11-08', 'cut' => 'classic_crew', 'color' => 'navy', 'size' => 'L', 'price' => '€19.90', 'kept' => true, 'return_reason' => null],
+            ['date' => '2025-02-19', 'cut' => 'classic_crew', 'color' => 'black', 'size' => 'L', 'price' => '€19.90', 'kept' => true, 'return_reason' => null],
+            ['date' => '2025-08-30', 'cut' => 'classic_crew', 'color' => 'grey', 'size' => 'L', 'price' => '€19.90', 'kept' => true, 'return_reason' => null],
+        ], self::decode($turn->toolCalls[0]->result));
+    }
+
+    public function testANewCustomerHasAnEmptyPurchaseHistory(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('purchase_history', []),
+            'Welcome! Let me pick something bright for you.',
+        );
+
+        $turn = $this->chat('Pick me a new t-shirt', 'nina');
+
+        self::assertNull($turn->toolCalls[0]->error);
+        self::assertSame([], self::decode($turn->toolCalls[0]->result));
+    }
+
+    public function testAnUnknownCustomerThrowsWithoutCallingTheModel(): void
+    {
+        try {
+            $this->chat('Pick me a new t-shirt', 'nobody');
+            self::fail('Expected an UnknownCustomerException.');
+        } catch (UnknownCustomerException $e) {
+            self::assertSame('There is no customer "nobody".', $e->getMessage());
+        }
+
+        self::assertSame([], $this->platform()->getCalls());
+    }
+
     public function testAPlatformFailureIsWrappedInTheDomainException(): void
     {
         $this->model()->replyForAgent('shopping_assistant', static fn (): never => throw new \RuntimeException('Bedrock is down.'));
@@ -118,9 +203,9 @@ final class ShoppingAssistantTest extends KernelTestCase
         $this->chat('Pick me a t-shirt');
     }
 
-    private function chat(string $message): ChatTurn
+    private function chat(string $message, string $customerId = 'maya'): ChatTurn
     {
-        return self::getContainer()->get(ShoppingAssistant::class)->chat($message);
+        return self::getContainer()->get(ShoppingAssistant::class)->chat($customerId, $message);
     }
 
     /**
@@ -143,6 +228,14 @@ final class ShoppingAssistantTest extends KernelTestCase
         self::assertIsArray($decoded);
 
         return $decoded;
+    }
+
+    private function systemPromptOfRequest(int $index): string
+    {
+        $input = $this->platform()->getCalls()[$index]['input'] ?? null;
+        self::assertInstanceOf(MessageBag::class, $input);
+
+        return (string) $input->getSystemMessage()?->getContent();
     }
 
     private function platform(): TraceablePlatform

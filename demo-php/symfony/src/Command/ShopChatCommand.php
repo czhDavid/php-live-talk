@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Shopping\Customer\UnknownCustomerException;
 use App\Shopping\ShoppingAssistant;
 use App\Shopping\ShoppingAssistantException;
 use Symfony\Component\Console\Attribute\Argument;
@@ -20,12 +21,14 @@ final readonly class ShopChatCommand
 
     public function __invoke(
         SymfonyStyle $io,
+        #[Argument(description: 'The demo customer to chat as: maya, tom or nina')]
+        string $customer,
         #[Argument(description: 'What to ask the assistant, e.g. "Pick me a v-neck t-shirt in M"')]
         string $message,
     ): int {
         try {
-            $turn = $this->assistant->chat($message);
-        } catch (ShoppingAssistantException $e) {
+            $turn = $this->assistant->chat($customer, $message);
+        } catch (UnknownCustomerException|ShoppingAssistantException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;
