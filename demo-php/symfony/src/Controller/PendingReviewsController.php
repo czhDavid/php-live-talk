@@ -7,7 +7,7 @@ namespace App\Controller;
 use App\Form\ResolveReviewSubmission;
 use App\Form\ResolveReviewType;
 use App\Moderation\BorderlineRule;
-use App\Moderation\EscalationReason;
+use App\Moderation\Enum\EscalationReason;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\HumanReview\PendingReviewException;
 use App\Moderation\ModerationException;

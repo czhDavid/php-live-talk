@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Evaluation;
+namespace App\Evaluation\Enum;
 
 /**
  * How an evaluation run reaches the model.

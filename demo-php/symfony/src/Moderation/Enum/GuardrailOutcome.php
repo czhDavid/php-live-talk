@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation\Guardrail;
+namespace App\Moderation\Enum;
 
 enum GuardrailOutcome: string
 {

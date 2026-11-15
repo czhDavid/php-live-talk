@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Moderation\Guardrail;
 
+use App\Moderation\Enum\GuardrailOutcome;
 use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;

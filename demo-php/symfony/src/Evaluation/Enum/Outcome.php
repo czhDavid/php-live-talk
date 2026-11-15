@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Evaluation;
+namespace App\Evaluation\Enum;
 
 /**
  * How the pipeline handled one example in an evaluation run.

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Moderation\BorderlineRule;
-use App\Moderation\DecidedBy;
-use App\Moderation\FinalPassAgreement;
+use App\Moderation\Enum\DecidedBy;
+use App\Moderation\Enum\FinalPassAgreement;
 use App\Moderation\FinalPassReview;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\TraceEntry;

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Moderation\HumanReview;
 
-use App\Moderation\EscalationReason;
+use App\Moderation\Enum\EscalationReason;
+use App\Moderation\Enum\PausedBy;
 
 /**
  * The trace output of the pause: why a human is needed, what they are asked (the arguments of

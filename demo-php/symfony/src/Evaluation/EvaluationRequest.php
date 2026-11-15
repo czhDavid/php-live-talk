@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Evaluation;
 
+use App\Evaluation\Enum\EvaluationMode;
+
 /**
  * What to evaluate: the dataset, the label corrections, which examples (Selection) and how the
  * run reaches the model. A stratified sample keeps the share of approved and rejected answers, so

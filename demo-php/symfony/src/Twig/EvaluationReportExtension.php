@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Twig;
 
-use App\Evaluation\Report\Disagreement;
+use App\Evaluation\Enum\Disagreement;
 use Twig\Attribute\AsTwigFilter;
 use Twig\Attribute\AsTwigTest;
 

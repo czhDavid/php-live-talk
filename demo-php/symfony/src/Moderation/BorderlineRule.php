@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Enum\BorderlineResolution;
+
 final readonly class BorderlineRule
 {
     public function __construct(

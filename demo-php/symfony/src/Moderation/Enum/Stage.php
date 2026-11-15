@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation;
+namespace App\Moderation\Enum;
 
 /**
  * The fixed stages of the moderation trace (TraceEntry::$stage). Rule checks are the one open-ended

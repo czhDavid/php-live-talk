@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Form;
 
+use App\Moderation\Enum\HumanRuleDecision;
 use App\Moderation\HumanReview\HumanDecision;
-use App\Moderation\HumanReview\HumanRuleDecision;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**

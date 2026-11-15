@@ -6,7 +6,7 @@ namespace App\Tests\Evaluation;
 
 use App\Evaluation\Dataset\DatasetException;
 use App\Evaluation\Dataset\DatasetLoader;
-use App\Moderation\Decision;
+use App\Moderation\Enum\Decision;
 use PHPUnit\Framework\TestCase;
 
 /**

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Evaluation\Dataset\DatasetException;
+use App\Evaluation\Enum\EvaluationMode;
 use App\Evaluation\Evaluation;
 use App\Evaluation\EvaluationException;
-use App\Evaluation\EvaluationMode;
 use App\Evaluation\EvaluationReport;
 use App\Evaluation\EvaluationRequest;
 use App\Evaluation\EvaluationRow;

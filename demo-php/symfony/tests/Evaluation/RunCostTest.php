@@ -7,9 +7,9 @@ namespace App\Tests\Evaluation;
 use App\Evaluation\Cost\ModelPrices;
 use App\Evaluation\Cost\RunCost;
 use App\Evaluation\Cost\RunLatency;
+use App\Evaluation\Enum\Outcome;
 use App\Evaluation\EvaluationRow;
-use App\Evaluation\Outcome;
-use App\Moderation\Decision;
+use App\Moderation\Enum\Decision;
 use PHPUnit\Framework\TestCase;
 
 /**

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Enum\BorderlineResolution;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\RuleOutcome;
+
 /**
  * What the rule agents found for one review: every finding, and the violated and borderline
  * rules taken from them, in rule order.

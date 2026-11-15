@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Evaluation;
 
+use App\Evaluation\Enum\Outcome;
 use App\Evaluation\Evaluation;
 use App\Evaluation\EvaluationRequest;
 use App\Evaluation\EvaluationRow;
-use App\Evaluation\Outcome;
 use App\Evaluation\Selection;
-use App\Moderation\Decision;
+use App\Moderation\Enum\Decision;
 use App\Moderation\ReviewModerator;
 use App\Tests\Support\ScriptedModel;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Enum\StageDecision;
+
 /**
  * The output of a trace stage that deliberately didn't run (decision StageDecision::Skipped).
  */

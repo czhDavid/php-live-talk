@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Evaluation\Report;
 
-use App\Moderation\BorderlineResolution;
-use App\Moderation\DecidedBy;
-use App\Moderation\Decision;
+use App\Moderation\Enum\BorderlineResolution;
+use App\Moderation\Enum\DecidedBy;
+use App\Moderation\Enum\Decision;
 use App\Moderation\TraceEntry;
 
 /**

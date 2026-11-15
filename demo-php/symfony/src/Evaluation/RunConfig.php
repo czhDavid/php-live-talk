@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Evaluation;
 
+use App\Evaluation\Enum\EvaluationMode;
+
 /**
  * The configuration snapshot of an evaluation run, taken when it starts: config.json, and the
  * `config` key of report.json. Resume and replay read it back to run the same examples against

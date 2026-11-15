@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Form\ReviewType;
-use App\Moderation\DecidedBy;
-use App\Moderation\Decision;
 use App\Moderation\EmptyReviewFinding;
+use App\Moderation\Enum\DecidedBy;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\GuardrailOutcome;
+use App\Moderation\Enum\RuleOutcome;
 use App\Moderation\Guardrail\GuardrailFinding;
-use App\Moderation\Guardrail\GuardrailOutcome;
 use App\Moderation\RuleFinding;
-use App\Moderation\RuleOutcome;
 use App\Moderation\TraceEntry;
 use App\Moderation\Verdict;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Evaluation\Cost;
 
+use App\Evaluation\Enum\Outcome;
 use App\Evaluation\EvaluationRow;
-use App\Evaluation\Outcome;
 
 /**
  * Per-review latency of a run (the whole pipeline for one review), over the rows that did not

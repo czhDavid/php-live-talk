@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation\HumanReview;
+namespace App\Moderation\Enum;
 
 /**
  * A human moderator's decision on one borderline rule.

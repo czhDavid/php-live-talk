@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Evaluation;
 
-use App\Moderation\EscalationReason;
+use App\Evaluation\Enum\Outcome;
+use App\Moderation\Enum\EscalationReason;
 
 /**
  * Two run reports side by side: the examples whose outcome changed (for example after a prompt

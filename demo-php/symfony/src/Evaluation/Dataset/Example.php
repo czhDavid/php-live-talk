@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Evaluation\Dataset;
 
-use App\Moderation\Decision;
+use App\Moderation\Enum\Decision;
 
 /**
  * One human-moderated answer from the export, with its label correction applied.

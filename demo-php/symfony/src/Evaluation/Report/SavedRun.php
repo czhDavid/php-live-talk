@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Evaluation\Report;
 
+use App\Evaluation\Enum\Disagreement;
+
 /**
  * One saved evaluation run as the web pages read it: the configuration snapshot and, once the run
  * has finished, its report.json as decoded JSON.

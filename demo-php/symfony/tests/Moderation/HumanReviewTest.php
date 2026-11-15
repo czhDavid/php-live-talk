@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Moderation;
 
-use App\Moderation\BorderlineResolution;
 use App\Moderation\BorderlineRule;
-use App\Moderation\DecidedBy;
-use App\Moderation\Decision;
-use App\Moderation\EscalationReason;
+use App\Moderation\Enum\BorderlineResolution;
+use App\Moderation\Enum\DecidedBy;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\EscalationReason;
+use App\Moderation\Enum\HumanRuleDecision;
+use App\Moderation\Enum\PausedBy;
 use App\Moderation\HumanReview\HumanDecision;
 use App\Moderation\HumanReview\HumanReviewRequest;
-use App\Moderation\HumanReview\HumanRuleDecision;
-use App\Moderation\HumanReview\PausedBy;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\HumanReview\PendingReviewException;
 use App\Moderation\ReviewModerator;

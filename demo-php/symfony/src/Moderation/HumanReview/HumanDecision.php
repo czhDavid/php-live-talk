@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Moderation\HumanReview;
 
-use App\Moderation\Decision;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\HumanRuleDecision;
 
 /**
  * What a human moderator decided on a pending review: either the whole review approved or

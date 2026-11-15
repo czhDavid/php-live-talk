@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Evaluation\Dataset;
 
-use App\Moderation\Decision;
+use App\Moderation\Enum\Decision;
 
 /**
  * Loads the human-moderated export and applies the committed label corrections.

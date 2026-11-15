@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Evaluation\Report;
 
-use App\Moderation\Decision;
-use App\Moderation\EscalationReason;
-use App\Moderation\FinalPassAgreement;
-use App\Moderation\Stage;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\EscalationReason;
+use App\Moderation\Enum\FinalPassAgreement;
+use App\Moderation\Enum\Stage;
 use App\Moderation\TraceEntry;
 
 /**

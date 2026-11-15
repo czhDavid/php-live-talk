@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Enum\Stage;
+use App\Moderation\Enum\StageDecision;
+
 /**
  * Approves empty or "no opinion" reviews ("s ničím", "nevybavuji si", "nic mě nenapadá", …)
  * without calling any agent. Deterministic: the whole review must be such a phrase, so a

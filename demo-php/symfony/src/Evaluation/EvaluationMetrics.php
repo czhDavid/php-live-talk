@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Evaluation;
 
-use App\Moderation\DecidedBy;
-use App\Moderation\Decision;
+use App\Evaluation\Enum\Outcome;
+use App\Moderation\Enum\DecidedBy;
+use App\Moderation\Enum\Decision;
 
 /**
  * Agreement of the pipeline with the (corrected) human labels.

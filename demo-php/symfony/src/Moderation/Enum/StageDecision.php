@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation;
+namespace App\Moderation\Enum;
 
 /**
  * Trace decisions (TraceEntry::$decision) that no stage output enum covers. The others are the

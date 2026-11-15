@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Evaluation;
 
-use App\Moderation\Decision;
-use App\Moderation\EscalationReason;
+use App\Evaluation\Enum\Outcome;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\EscalationReason;
 use Symfony\Component\Serializer\Attribute\Ignore;
 
 /**

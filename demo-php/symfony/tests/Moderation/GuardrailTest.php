@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Moderation;
 
-use App\Moderation\DecidedBy;
-use App\Moderation\Decision;
-use App\Moderation\EscalationReason;
+use App\Moderation\Enum\DecidedBy;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\EscalationReason;
+use App\Moderation\Enum\GuardrailOutcome;
 use App\Moderation\Guardrail\GuardrailFinding;
-use App\Moderation\Guardrail\GuardrailOutcome;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;

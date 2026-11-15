@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Evaluation\Report\Disagreement;
+use App\Evaluation\Enum\Disagreement;
 use App\Evaluation\Report\DisagreementQuery;
 use App\Evaluation\Report\ReportedOutcome;
 use App\Evaluation\Report\SavedRun;

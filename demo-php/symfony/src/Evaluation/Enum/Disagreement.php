@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Evaluation\Report;
+namespace App\Evaluation\Enum;
 
-use App\Evaluation\Outcome;
-use App\Moderation\Decision;
-use App\Moderation\EscalationReason;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\EscalationReason;
 
 /**
  * How a report row disagrees with the human verdict. An escalated row counts with its provisional

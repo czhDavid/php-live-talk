@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Moderation\Enum\HumanRuleDecision;
 use App\Moderation\HumanReview\HumanDecision;
-use App\Moderation\HumanReview\HumanRuleDecision;
 use App\Moderation\HumanReview\PendingReviewException;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;

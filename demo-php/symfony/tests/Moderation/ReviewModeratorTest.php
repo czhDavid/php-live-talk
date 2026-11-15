@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Moderation;
 
-use App\Moderation\BorderlineResolution;
 use App\Moderation\BorderlineRule;
-use App\Moderation\DecidedBy;
-use App\Moderation\Decision;
-use App\Moderation\EscalationReason;
-use App\Moderation\FinalPassAgreement;
+use App\Moderation\Enum\BorderlineResolution;
+use App\Moderation\Enum\DecidedBy;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\EscalationReason;
+use App\Moderation\Enum\FinalPassAgreement;
+use App\Moderation\Enum\RuleOutcome;
 use App\Moderation\FinalPassReview;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
 use App\Moderation\RuleFinding;
-use App\Moderation\RuleOutcome;
 use App\Moderation\RuleViolation;
 use App\Moderation\Verdict;
 use App\Tests\Support\ScriptedModel;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation;
+namespace App\Moderation\Enum;
 
 /**
  * Why a review needs a human look instead of an automatic verdict.

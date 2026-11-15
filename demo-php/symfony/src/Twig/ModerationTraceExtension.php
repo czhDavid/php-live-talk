@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Twig;
 
-use App\Evaluation\Outcome;
-use App\Moderation\Decision;
-use App\Moderation\FinalPassAgreement;
-use App\Moderation\Guardrail\GuardrailOutcome;
-use App\Moderation\RuleOutcome;
-use App\Moderation\Stage;
-use App\Moderation\StageDecision;
-use App\Moderation\StageKind;
+use App\Evaluation\Enum\Outcome;
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\FinalPassAgreement;
+use App\Moderation\Enum\GuardrailOutcome;
+use App\Moderation\Enum\RuleOutcome;
+use App\Moderation\Enum\Stage;
+use App\Moderation\Enum\StageDecision;
+use App\Moderation\Enum\StageKind;
 use App\Moderation\TraceEntry;
 use Twig\Attribute\AsTwigFilter;
 use Twig\Attribute\AsTwigFunction;

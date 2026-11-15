@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation\HumanReview;
+namespace App\Moderation\Enum;
 
 /**
  * Who put the unanswered `ask_human` call at the end of a paused run.

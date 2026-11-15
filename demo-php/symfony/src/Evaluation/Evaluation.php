@@ -11,6 +11,8 @@ use App\Evaluation\Dataset\Dataset;
 use App\Evaluation\Dataset\DatasetException;
 use App\Evaluation\Dataset\DatasetLoader;
 use App\Evaluation\Dataset\Example;
+use App\Evaluation\Enum\EvaluationMode;
+use App\Evaluation\Enum\Outcome;
 use App\Evaluation\Replay\RecordReplayTransport;
 use App\Evaluation\Replay\ReplayException;
 use App\Moderation\HumanReview\PendingReview;

@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Enum\Decision;
+use App\Moderation\Enum\EscalationReason;
+use App\Moderation\Enum\PausedBy;
+use App\Moderation\Enum\RuleOutcome;
+use App\Moderation\Enum\Stage;
+use App\Moderation\Enum\StageDecision;
 use App\Moderation\HumanReview\AskHuman;
 use App\Moderation\HumanReview\HumanReviewRequest;
-use App\Moderation\HumanReview\PausedBy;
 use Symfony\AI\Agent\AgentInterface;
 use Symfony\AI\Agent\Execution\ExecutionInterface;
 use Symfony\AI\Platform\Message\Message;

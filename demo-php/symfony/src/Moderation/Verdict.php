@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Enum\DecidedBy;
+use App\Moderation\Enum\Decision;
+
 final readonly class Verdict implements ModerationOutcome
 {
     /**

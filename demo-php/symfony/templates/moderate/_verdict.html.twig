@@ -1,6 +1,6 @@
 {% set tone = verdict.decision.value|decision_tone %}
 {# A borderline rule the human marked violated is a violation now: listed once, under the violations, with its tag. #}
-{% set violated_by_human = enum('App\\Moderation\\BorderlineResolution').HumanViolated %}
+{% set violated_by_human = enum('App\\Moderation\\Enum\\BorderlineResolution').HumanViolated %}
 {% set human_violated_ids = verdict.borderline|filter(rule => rule.resolution is same as(violated_by_human))|map(rule => rule.ruleId) %}
 {% set borderline = verdict.borderline|filter(rule => rule.resolution is not same as(violated_by_human)) %}
 <div class="card stage-card tone-border-{{ tone }}" data-test="verdict">

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Enum\RuleOutcome;
 use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
