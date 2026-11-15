@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Moderation\Enum\RuleEngine;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
-use App\Moderation\ReviewModerator;
+use App\Moderation\ReviewModerators;
 use App\Moderation\TraceEntryRecorded;
 use App\Moderation\Verdict;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\StreamableInputInterface;
@@ -21,7 +23,7 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 final readonly class ModerateReviewCommand
 {
     public function __construct(
-        private ReviewModerator $moderator,
+        private ReviewModerators $moderators,
         private EventDispatcherInterface $events,
     ) {
     }
@@ -31,6 +33,8 @@ final readonly class ModerateReviewCommand
         InputInterface $input,
         #[Argument(description: 'The review text; read from stdin when omitted')]
         ?string $review = null,
+        #[Option(description: 'What checks the policy rules: "agents" (Claude rule agents) or "laya" (local Laya decision model)')]
+        RuleEngine $engine = RuleEngine::Agents,
     ): int {
         $review ??= $this->readStdin($input);
         if ('' === trim($review)) {
@@ -45,7 +49,7 @@ final readonly class ModerateReviewCommand
         };
         $this->events->addListener(TraceEntryRecorded::class, $printStage);
         try {
-            $outcome = $this->moderator->moderate($review);
+            $outcome = $this->moderators->for($engine)->moderate($review);
         } catch (ModerationException $e) {
             $io->error($e->getMessage());
 

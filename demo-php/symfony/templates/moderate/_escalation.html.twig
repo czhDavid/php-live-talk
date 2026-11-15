@@ -17,7 +17,7 @@
             <h3>Violated rules</h3>
             <ul class="findings">
                 {% for violation in escalation.violations %}
-                    <li><code>{{ violation.ruleId }}</code>: <q>{{ violation.evidence }}</q>. {{ violation.reason }}</li>
+                    <li><code>{{ violation.ruleId }}</code>: {% if violation.evidence %}<q>{{ violation.evidence }}</q>. {% endif %}{{ violation.reason }}</li>
                 {% endfor %}
             </ul>
         </div>
@@ -27,7 +27,7 @@
             <h3>Borderline rules</h3>
             <ul class="findings">
                 {% for rule in escalation.borderline %}
-                    <li><code>{{ rule.ruleId }}</code>: <q>{{ rule.evidence }}</q>. {{ rule.reason }}</li>
+                    <li><code>{{ rule.ruleId }}</code>: {% if rule.evidence %}<q>{{ rule.evidence }}</q>. {% endif %}{{ rule.reason }}</li>
                 {% endfor %}
             </ul>
         </div>

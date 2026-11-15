@@ -40,10 +40,10 @@ final class ModerationOutput
             ['Decided by' => $verdict->decidedBy->value],
         );
         foreach ($verdict->violations as $violation) {
-            $io->text(\sprintf('Violated %s: "%s" (%s)', $violation->ruleId, $violation->evidence, $violation->reason));
+            $io->text(\sprintf('Violated %s: %s(%s)', $violation->ruleId, self::quoted($violation->evidence), $violation->reason));
         }
         foreach ($verdict->borderline as $rule) {
-            $io->text(\sprintf('Borderline %s: "%s" (%s; %s)', $rule->ruleId, $rule->evidence, $rule->reason, $rule->resolution->value));
+            $io->text(\sprintf('Borderline %s: %s(%s; %s)', $rule->ruleId, self::quoted($rule->evidence), $rule->reason, $rule->resolution->value));
         }
         $last = [] === $verdict->trace ? null : $verdict->trace[\count($verdict->trace) - 1];
         if (DecidedBy::Human === $verdict->decidedBy && $last?->output instanceof FinalPassReview && FinalPassAgreement::Disagree === $last->output->agreement) {
@@ -71,10 +71,10 @@ final class ModerationOutput
             $io->text(\sprintf('Guardrail suspicious: %s', (string) json_encode($suspicious, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES)));
         }
         foreach ($pending->violations as $violation) {
-            $io->text(\sprintf('Violated %s: "%s" (%s)', $violation->ruleId, $violation->evidence, $violation->reason));
+            $io->text(\sprintf('Violated %s: %s(%s)', $violation->ruleId, self::quoted($violation->evidence), $violation->reason));
         }
         foreach ($pending->borderline as $rule) {
-            $io->text(\sprintf('Borderline %s: "%s" (%s)', $rule->ruleId, $rule->evidence, $rule->reason));
+            $io->text(\sprintf('Borderline %s: %s(%s)', $rule->ruleId, self::quoted($rule->evidence), $rule->reason));
         }
         $io->text(self::resolveHint($pending));
     }
@@ -88,5 +88,13 @@ final class ModerationOutput
             $pending->id,
             '' === $perRule ? '' : ', or '.$perRule,
         );
+    }
+
+    /**
+     * The evidence in quotes plus a space, or nothing when a rule checker quotes none (Laya).
+     */
+    private static function quoted(string $evidence): string
+    {
+        return '' === $evidence ? '' : \sprintf('"%s" ', $evidence);
     }
 }

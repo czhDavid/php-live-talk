@@ -21,13 +21,9 @@ use App\Moderation\HumanReview\HumanReviewRequest;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\HumanReview\PendingReviewException;
 use App\Moderation\HumanReview\PendingReviewIndex;
-use Symfony\AI\Agent\AgentInterface;
+use App\Moderation\RuleCheck\RuleChecker;
 use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
-use Symfony\AI\Platform\Message\Message;
-use Symfony\AI\Platform\Message\MessageBag;
-use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\Attribute\Target;
-use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Uid\UuidV7;
 use Symfony\Component\Workflow\WorkflowInterface;
@@ -41,17 +37,16 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * agent, subagents are model-driven), so this service calls the agents in a fixed order itself,
  * moving a ModerationRun through the `review_moderation` state machine (Symfony Workflow).
  *
+ * The rule checks are delegated to a RuleChecker (the Claude rule agents by default, Laya via
+ * withRuleChecker() / ReviewModerators); every other stage is the same whichever checker runs.
+ *
  * The evaluation derives a copy with in-memory human-review storage (withHumanReviewStorage():
  * Symfony AI's InMemoryMessageStore and InMemoryPendingReviewIndex), so it creates no real pending reviews.
  */
 final readonly class ReviewModerator
 {
-    /**
-     * @param ServiceLocator<AgentInterface> $agents every `ai.agent` from ai.yaml, by agent name
-     */
     public function __construct(
-        #[AutowireLocator('ai.agent', indexAttribute: 'name')]
-        private ServiceLocator $agents,
+        private RuleChecker $ruleChecker,
         private Guardrail $guardrail,
         private EmptyReviewShortcut $emptyReviewShortcut,
         private FinalPass $finalPass,
@@ -70,7 +65,15 @@ final readonly class ReviewModerator
      */
     public function withHumanReviewStorage(MessageStoreInterface $pausedRuns, PendingReviewIndex $pendingReviews): self
     {
-        return new self($this->agents, $this->guardrail, $this->emptyReviewShortcut, $this->finalPass, $pausedRuns, $pendingReviews, $this->locks, $this->workflow, $this->events);
+        return new self($this->ruleChecker, $this->guardrail, $this->emptyReviewShortcut, $this->finalPass, $pausedRuns, $pendingReviews, $this->locks, $this->workflow, $this->events);
+    }
+
+    /**
+     * The same pipeline with another rule checker; guardrail, human review and final pass stay.
+     */
+    public function withRuleChecker(RuleChecker $ruleChecker): self
+    {
+        return new self($ruleChecker, $this->guardrail, $this->emptyReviewShortcut, $this->finalPass, $this->pausedRuns, $this->pendingReviews, $this->locks, $this->workflow, $this->events);
     }
 
     /**
@@ -99,9 +102,9 @@ final readonly class ReviewModerator
 
         $this->workflow->apply($run, 'check_rules');
         $findings = [];
-        foreach ($this->ruleAgentNames() as $ruleId) {
-            [$findings[], $entry] = $this->checkRule($ruleId, $review);
-            $trace[] = $this->recorded($entry);
+        foreach ($this->ruleChecker->check($review) as $checked) {
+            $findings[] = $checked->finding;
+            $trace[] = $this->recorded($checked->entry);
         }
         $checks = RuleChecks::fromFindings($findings);
         $provisional = $checks->provisionalDecision();
@@ -393,48 +396,5 @@ final readonly class ReviewModerator
         $this->events->dispatch(new TraceEntryRecorded($entry));
 
         return $entry;
-    }
-
-    /**
-     * Rule agents are the `rule_*` agents in ai.yaml, in natural order, so adding a rule
-     * takes one agent entry and one prompt file.
-     *
-     * @return list<string>
-     */
-    private function ruleAgentNames(): array
-    {
-        $names = array_values(array_filter(
-            array_keys($this->agents->getProvidedServices()),
-            static fn (string $name): bool => Stage::isRule($name),
-        ));
-        natsort($names);
-
-        return array_values($names);
-    }
-
-    /**
-     * @return array{RuleFinding, TraceEntry}
-     */
-    private function checkRule(string $ruleId, string $review): array
-    {
-        $start = hrtime(true);
-        $label = \sprintf('Rule check "%s"', $ruleId);
-
-        try {
-            // The review always goes in as user content; the system prompt comes from the agent's prompt file.
-            $execution = $this->agents->get($ruleId)->call(
-                new MessageBag(Message::ofUser($review)),
-                ['response_format' => RuleFinding::class],
-            );
-            $finding = $execution->asObject(RuleFinding::class);
-        } catch (\Throwable $e) {
-            throw ModerationException::fromAgentFailure($label, $e);
-        }
-
-        if ($finding->ruleId !== $ruleId) {
-            throw new ModerationException(\sprintf('%s returned a finding for another rule.', $label));
-        }
-
-        return [$finding, TraceEntry::record($ruleId, TraceEntry::summarize($review), $finding, $finding->outcome->value, $start, $execution)];
     }
 }

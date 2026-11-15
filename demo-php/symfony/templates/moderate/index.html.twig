@@ -5,9 +5,18 @@
 {% block body %}
 <div class="stack">
     <section class="stack">
-        <div>
-            <h1>Moderate a review</h1>
-            <p class="muted">Paste a review or pick a sample, then watch it move through the pipeline.</p>
+        {% set route = engine_routes[engine.value] %}
+        <div class="row spread">
+            <div>
+                <h1>Moderate a review</h1>
+                <p class="muted">Paste a review or pick a sample, then watch it move through the pipeline.</p>
+            </div>
+            <nav class="engine-switch" aria-label="Rule checks" data-test="engine-switch">
+                {% for value, engine_route in engine_routes %}
+                    {% set label = value == 'laya' ? 'Rules: Laya' : 'Rules: Claude agents' %}
+                    <a href="{{ path(engine_route, review ? {text: review} : {}) }}"{% if value == engine.value %} aria-current="page"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
         </div>
         <div class="legend" aria-label="Legend">
             <span><span class="tag tag-ai">Symfony AI</span> framework building block</span>
@@ -21,7 +30,7 @@
             <h2 id="submit-heading">Review</h2>
             <span class="tag tag-app">App: Symfony Form + Validator</span>
         </div>
-        {{ form_start(form, {action: path('app_moderate')}) }}
+        {{ form_start(form, {action: path(route)}) }}
             {{ form_row(form.text) }}
             {{ form_widget(form.moderate) }}
         {{ form_end(form) }}
@@ -30,7 +39,7 @@
             <div class="samples" data-test="samples">
                 <span class="muted" style="font-size: .85rem">Samples:</span>
                 {% for key, sample in samples %}
-                    <a class="sample{{ sample.injection ? ' is-injection' }}" href="{{ path('app_moderate', {sample: key}) }}" title="{{ sample.text }}&#10;&#10;Expected: {{ sample.expected }}">{{ sample.label }}</a>
+                    <a class="sample{{ sample.injection ? ' is-injection' }}" href="{{ path(route, {sample: key}) }}" title="{{ sample.text }}&#10;&#10;Expected: {{ sample.expected }}">{{ sample.label }}</a>
                 {% endfor %}
             </div>
         {% endif %}

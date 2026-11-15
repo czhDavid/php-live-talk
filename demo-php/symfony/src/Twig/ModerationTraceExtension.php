@@ -8,10 +8,12 @@ use App\Evaluation\Enum\Outcome;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\FinalPassAgreement;
 use App\Moderation\Enum\GuardrailOutcome;
+use App\Moderation\Enum\RuleEngine;
 use App\Moderation\Enum\RuleOutcome;
 use App\Moderation\Enum\Stage;
 use App\Moderation\Enum\StageDecision;
 use App\Moderation\Enum\StageKind;
+use App\Moderation\RuleCheck\LayaRuleScore;
 use App\Moderation\TraceEntry;
 use Twig\Attribute\AsTwigFilter;
 use Twig\Attribute\AsTwigFunction;
@@ -63,6 +65,20 @@ final class ModerationTraceExtension
     public function stageKind(string $stage): string
     {
         return Stage::kindOf($stage)->value;
+    }
+
+    /**
+     * Which rule engine produced a step's rule checks: a RuleEngine value, read from the outputs,
+     * so a saved trace (pending review, evaluation example) is labelled correctly too.
+     *
+     * @param list<TraceEntry> $entries
+     */
+    #[AsTwigFilter('rule_engine')]
+    public function ruleEngine(array $entries): string
+    {
+        $laya = [] !== $entries && array_all($entries, static fn (TraceEntry $entry): bool => $entry->output instanceof LayaRuleScore);
+
+        return ($laya ? RuleEngine::Laya : RuleEngine::Agents)->value;
     }
 
     /**

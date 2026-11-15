@@ -9,9 +9,12 @@ use App\Moderation\EmptyReviewFinding;
 use App\Moderation\Enum\DecidedBy;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\GuardrailOutcome;
+use App\Moderation\Enum\RuleEngine;
 use App\Moderation\Enum\RuleOutcome;
 use App\Moderation\Guardrail\GuardrailFinding;
+use App\Moderation\RuleCheck\LayaRuleScore;
 use App\Moderation\RuleFinding;
+use App\Moderation\RuleViolation;
 use App\Moderation\TraceEntry;
 use App\Moderation\Verdict;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;
@@ -84,6 +87,22 @@ final class ModerationTimelineRenderingTest extends KernelTestCase
         self::assertStringContainsString('120 in / 30 out tokens', $page->filter('[data-stage=rule_1]')->text());
     }
 
+    public function testLayaRuleChecksAreDrawnAsLayaQuestionsWithTheirProbability(): void
+    {
+        $verdict = new Verdict(Decision::Rejected, [new RuleViolation('rule_7', '', 'Laya scored a 91 % probability that this rule is violated.')], [], DecidedBy::Agents, [
+            self::entry('rule_1', 'clear', new LayaRuleScore('rule_1', RuleOutcome::Clear, 0.02, 'Laya scored a 2 % probability that this rule is violated.', 'Does this review name a person?', 'laya:test')),
+            self::entry('rule_7', 'violated', new LayaRuleScore('rule_7', RuleOutcome::Violated, 0.91, 'Laya scored a 91 % probability that this rule is violated.', 'Does this review state a salary figure?', 'laya:test')),
+        ]);
+
+        $page = $this->render($verdict);
+
+        self::assertStringContainsString('2 Laya questions', $page->filter('.step.kind-rule h3')->text());
+        self::assertStringContainsString('decision model (Laya)', $page->filter('.step.kind-rule .step-head')->text());
+        self::assertStringContainsString('0.91', $page->filter('[data-stage=rule_7]')->text());
+        self::assertStringContainsString('Does this review state a salary figure?', $page->filter('[data-stage=rule_7]')->text());
+        self::assertCount(0, $page->filter('[data-test=verdict] q'), 'Laya quotes no evidence, so the verdict shows no empty quote.');
+    }
+
     public function testAnOutcomeWithoutAVerdictIsDrawnAsWaitingForHuman(): void
     {
         $pending = new PendingOutcomeFixture('01JDEMO', [
@@ -111,6 +130,8 @@ final class ModerationTimelineRenderingTest extends KernelTestCase
             'outcome' => $outcome,
             'samples' => [],
             'error' => null,
+            'engine' => RuleEngine::Agents,
+            'engine_routes' => ['agents' => 'app_moderate', 'laya' => 'app_moderate_laya'],
         ]);
 
         return new Crawler($html);

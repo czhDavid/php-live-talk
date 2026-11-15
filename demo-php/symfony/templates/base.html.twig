@@ -26,7 +26,7 @@
                 <span class="brand-sub">a Symfony AI demo</span>
                 {% set current_route = app.request.attributes.get('_route') %}
                 <nav class="site-nav" aria-label="Pages">
-                    <a href="{{ path('app_moderate') }}"{% if current_route == 'app_moderate' %} aria-current="page"{% endif %}>Moderate</a>
+                    <a href="{{ path('app_moderate') }}"{% if current_route starts with 'app_moderate' %} aria-current="page"{% endif %}>Moderate</a>
                     <a href="{{ path('app_pending_reviews') }}"{% if current_route starts with 'app_pending' %} aria-current="page"{% endif %}>Pending reviews</a>
                     <a href="{{ path('app_evaluation_runs') }}"{% if current_route starts with 'app_evaluation' %} aria-current="page"{% endif %}>Evaluation</a>
                 </nav>
