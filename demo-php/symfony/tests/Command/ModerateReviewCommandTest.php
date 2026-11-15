@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
+use App\Tests\Support\ScriptedLaya;
 use App\Tests\Support\ScriptedModel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -61,6 +62,21 @@ final class ModerateReviewCommandTest extends KernelTestCase
         self::assertStringContainsString('120 in / 30 out', $display);
         self::assertStringContainsString('rejected', $display);
         self::assertStringContainsString('Violated rule_7: "45 000 Kč"', $display);
+    }
+
+    public function testWithTheLayaEngineLayaChecksTheRules(): void
+    {
+        $tester = $this->commandTester();
+        self::getContainer()->get(ScriptedLaya::class)->violationProbability('rule_7', 0.9);
+
+        $tester->execute(['review' => 'Plat 45 000 Kč.', '--engine' => 'laya']);
+
+        $tester->assertCommandIsSuccessful();
+        $display = $tester->getDisplay();
+        self::assertStringContainsString("Stage: rule_7\n", $display);
+        self::assertStringContainsString('violationProbability', $display);
+        self::assertStringContainsString('Violated rule_7: (Laya scored a 90 % probability that this rule is violated.)', $display);
+        self::assertSame([], self::getContainer()->get(ScriptedModel::class)->calledRules());
     }
 
     public function testItReadsTheReviewFromStdin(): void

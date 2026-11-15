@@ -72,6 +72,11 @@
     .sample:hover { border-color: var(--accent); }
     .sample.is-injection { border-style: dashed; border-color: var(--bad); }
 
+    /* Rule engine switch (Claude rule agents | Laya) */
+    .engine-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; font-size: .85rem; }
+    .engine-switch a { padding: 5px 12px; text-decoration: none; color: var(--muted); background: var(--surface); }
+    .engine-switch a[aria-current=page] { background: var(--accent); color: #fff; font-weight: 600; }
+
     /* Pipeline strip */
     .pipeline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; list-style: none; margin: 0 0 8px; padding: 0; font-size: .85rem; }
     .pipeline li { padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--line); color: var(--muted); }

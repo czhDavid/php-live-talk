@@ -1,6 +1,11 @@
 ai:
     # see https://symfony.com/doc/current/ai/components/platform.html
     platform:
+        # Local Ollama for the Laya decision model (rule checks on /laya). Decision models are
+        # detected from their `decision` capability and served on /v1/systemone (ai-decision-platform).
+        ollama:
+            endpoint: '%env(OLLAMA_ENDPOINT)%'
+
         # Claude via AWS Bedrock. Credentials come from the AWS default provider chain
         # (run commands through `aws-vault exec alma/career-atmoskop-dev -- ...`),
         # the region from AWS_REGION. The bridge prefixes model names with the region's

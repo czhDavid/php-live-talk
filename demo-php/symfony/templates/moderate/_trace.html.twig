@@ -16,6 +16,7 @@
     guardrail: [['gap', 'Fills a gap: guardrail = plain ai.agent with an injection-only prompt'], ['ai', 'structured output + Validator']],
     empty_review: [['app', 'App: deterministic shortcut']],
     rule: [['ai', 'Symfony AI: ai.agent per rule'], ['ai', 'structured output + Validator']],
+    rule_laya: [['ai', 'Symfony AI: Ollama bridge, decision model (Laya)'], ['ai', 'Decision Evaluation, one yes/no question per rule'], ['app', 'App: probability thresholds']],
     human: [['ai', 'Symfony AI: paused Execution (WaitingForInput)'], ['gap', 'Fills a gap: pending index']],
     final: [['ai', 'Symfony AI: ai.agent + structured output']],
 } %}
@@ -76,9 +77,10 @@
                         {%- else -%}
                             {{ stage_titles[stage] ?? stage_titles[step.kind] ?? (stage|replace({'_': ' '})|capitalize) }}
                         {%- endif -%}
-                        {%- if step.kind == 'rule' %} <span class="muted">({{ step.entries|length }} {{ step.entries|length == 1 ? 'agent' : 'agents' }})</span>{% endif -%}
+                        {%- set laya = step.kind == 'rule' and step.entries|rule_engine == 'laya' -%}
+                        {%- if step.kind == 'rule' %} <span class="muted">({{ step.entries|length }} {{ laya ? (step.entries|length == 1 ? 'Laya question' : 'Laya questions') : (step.entries|length == 1 ? 'agent' : 'agents') }})</span>{% endif -%}
                     </h3>
-                    {% set labels = step.kind != 'rule' and stage_labels[stage] is defined ? stage_labels[stage] : (stage_labels[step.kind] ?? []) %}
+                    {% set labels = laya ? stage_labels.rule_laya : (step.kind != 'rule' and stage_labels[stage] is defined ? stage_labels[stage] : (stage_labels[step.kind] ?? [])) %}
                     {% for label in labels %}
                         <span class="tag tag-{{ label[0] }}">{{ label[1] }}</span>
                     {% endfor %}

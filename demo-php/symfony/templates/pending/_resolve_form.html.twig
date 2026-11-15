@@ -15,7 +15,7 @@
                 <fieldset class="rule-decision" data-rule="{{ rule_field.vars.name }}">
                     <legend><code>{{ rule_field.vars.name }}</code> borderline</legend>
                     {% if rule %}
-                        <blockquote>{{ rule.evidence }}</blockquote>
+                        {% if rule.evidence %}<blockquote>{{ rule.evidence }}</blockquote>{% endif %}
                         <p class="reason">{{ rule.reason }}</p>
                     {% endif %}
                     <div class="choices">

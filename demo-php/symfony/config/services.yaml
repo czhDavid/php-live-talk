@@ -6,6 +6,10 @@
 
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
+imports:
+    # Laya rule-check questions and thresholds (the /laya variant of the moderate page).
+    - { resource: laya.yaml }
+
 parameters:
     # Evaluation run reports (config snapshot, rows.jsonl, report.json); var/ is git-ignored.
     app.evaluation.reports_dir: '%kernel.project_dir%/var/eval/runs'
@@ -65,6 +69,22 @@ when@test:
                 - '@event_dispatcher'
             tags:
                 - ai.platform: { name: bedrock.default }
+
+        # Swap the Ollama platform (Laya rule checks) for Symfony AI's mock platform too, with
+        # scripted decision answers. The ai.platform tag keeps the TraceablePlatform decorator.
+        App\Tests\Support\ScriptedLaya:
+            autowire: true
+            public: true
+        ai.platform.ollama:
+            class: Symfony\AI\Platform\Platform
+            factory: [Symfony\AI\Platform\Test\MockPlatformFactory, createPlatform]
+            arguments:
+                - !closure '@App\Tests\Support\ScriptedLaya'
+                - !service { class: Symfony\AI\Platform\ModelCatalog\FallbackModelCatalog }
+                - null
+                - '@event_dispatcher'
+            tags:
+                - ai.platform: { name: ollama }
 
         # Record/replay tests use the real Symfony AI Bedrock platform over HTTP: the app's
         # BedrockRuntimeClient and RecordReplayTransport, with FakeBedrock as the "live" endpoint.
