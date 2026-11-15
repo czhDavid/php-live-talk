@@ -1,0 +1,30 @@
+{# Draws any report value generically, for report keys this page doesn't know by name (added by
+   later tickets): a list of same-shaped objects as a table, an object as a definition list,
+   anything else as text. Tables scroll inside their own container. #}
+{% macro value(value, key_label = 'key') %}
+    {% if value is report_table %}
+        {% set columns = value|report_columns %}
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead><tr><th scope="col">{{ key_label }}</th>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                    {% for key, row in value %}
+                        <tr data-key="{{ key }}">
+                            <th scope="row">{{ key }}</th>
+                            {% for column in columns %}<td>{{ (row[column] ?? null)|report_scalar }}</td>{% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% elseif value is iterable %}
+        <dl class="fields">
+            {% for key, item in value %}
+                <dt>{{ key }}</dt>
+                <dd>{% if item is iterable %}{{ _self.value(item) }}{% else %}{{ item|report_scalar }}{% endif %}</dd>
+            {% endfor %}
+        </dl>
+    {% else %}
+        <span>{{ value|report_scalar }}</span>
+    {% endif %}
+{% endmacro %}

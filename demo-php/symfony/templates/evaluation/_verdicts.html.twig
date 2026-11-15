@@ -1,0 +1,25 @@
+{# Human verdict next to the pipeline's for one report row. Expects `row`. #}
+<dl class="verdict-pair">
+    <div>
+        <dt>human{% if row.labelCorrected ?? false %} <span class="muted">(corrected, was {{ row.originalHumanVerdict }})</span>{% endif %}</dt>
+        <dd><span class="badge tone-{{ row.humanVerdict|decision_tone }}" data-test="human-verdict">{{ row.humanVerdict }}</span></dd>
+    </div>
+    <div>
+        <dt>pipeline</dt>
+        <dd data-test="pipeline-verdict">
+            {%- if row.outcome == 'escalated' -%}
+                <span class="badge tone-warn">escalated</span> <span class="muted">provisional</span> <span class="badge tone-{{ (row.pipelineDecision ?? '')|decision_tone }}">{{ row.pipelineDecision ?? '?' }}</span>
+            {%- elseif row.outcome == 'error' -%}
+                <span class="badge tone-neutral">error</span>
+            {%- else -%}
+                <span class="badge tone-{{ row.outcome|decision_tone }}">{{ row.outcome }}</span>
+            {%- endif -%}
+        </dd>
+    </div>
+    {% if row.decidedBy ?? row.escalationReason ?? null %}
+        <div>
+            <dt>{{ row.decidedBy ?? null ? 'decided by' : 'escalated because' }}</dt>
+            <dd>{{ (row.decidedBy ?? row.escalationReason)|replace({'_': ' '}) }}</dd>
+        </div>
+    {% endif %}
+</dl>

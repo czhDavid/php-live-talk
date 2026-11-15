@@ -137,6 +137,34 @@
     ul.findings { margin: 0; padding-left: 18px; }
     ul.findings li + li { margin-top: 6px; }
 
+    /* Evaluation */
+    .run-list, .disagreement-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .run-item, .disagreement { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .run-id { font-weight: 700; overflow-wrap: anywhere; }
+    .run-meta { font-size: .85rem; }
+    .headline-row { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .92rem; }
+    .config-fields { font-size: .85rem; }
+    .metric-grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+    .metric { padding: 12px; }
+    .metric dt { color: var(--muted); font-size: .82rem; }
+    .metric dd { margin: 4px 0 0; font-size: 1.5rem; font-weight: 800; }
+    /* Wide tables scroll inside their own box, so the page itself never scrolls sideways. */
+    .table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .data-table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+    .data-table th, .data-table td { padding: 6px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .data-table th:first-child { text-align: left; }
+    .data-table thead th { color: var(--muted); font-weight: 600; }
+    .data-table tbody tr:last-child > * { border-bottom: 0; }
+    .verdict-pair { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+    .verdict-pair dt { color: var(--muted); font-size: .8rem; }
+    .verdict-pair dd { margin: 2px 0 0; }
+    .filter-nav { font-size: .9rem; }
+    .filter-nav a { text-decoration: none; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+    .filter-nav a[aria-current] { border-color: var(--accent); font-weight: 700; }
+    .pill-bad { background: var(--bad-bg); color: var(--bad); }
+    .not-in-run { margin: 0; font-style: italic; }
+    .disagreement p { margin: 0; }
+
     @media (max-width: 560px) {
         h1 { font-size: 1.3rem; }
         .cards { grid-template-columns: 1fr; }

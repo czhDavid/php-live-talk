@@ -1,0 +1,37 @@
+{
+ "runId": "20260110-090000-aaaaaa",
+ "startedAt": "2026-01-10T09:00:00+00:00",
+ "datasetPath": "tests/Fixtures/evaluation/answers.csv",
+ "datasetHash": "e0119e9b2181411c498d628744edc6ec1d1b89ea092630393cf10ed08ccf7e7d",
+ "datasetSize": 10,
+ "duplicatesDropped": 1,
+ "correctionsPath": "tests/Fixtures/evaluation/label-corrections.csv",
+ "correctionsHash": "7f26195801eb6332436aaf2d2fd50efc3fcb4fb1dbfa53b795fc31a89990bfee",
+ "correctedAnswerIds": [
+  "1004",
+  "1005",
+  "1006"
+ ],
+ "selection": {
+  "limit": null,
+  "sample": null,
+  "seed": null,
+  "selected": 10
+ },
+ "promptHashes": {
+  "final_pass.md": "07c12e47908723f1e42c6e2771b3bb1edb333035abbd9b1fa27b1c9736344a9f",
+  "guardrail.md": "3843c05daf4d71fcf27dd86e18335d152155bf0561daed1f7520523a795d3f55",
+  "rule_1.md": "e2e0a05e6d05992b70094a3511d715706e9f5a395639986bb4eaaa66a3d1439f",
+  "rule_2.md": "fee571b1e0ea1e2cd36f7321a9557b64345274bef0bb42a6e19515e6689222c6",
+  "rule_3.md": "1607953f189819fadaa8a7eb944ab8ad732c558fd571a59589029e03fe69e0a3",
+  "rule_4.md": "59c421aaa03df5a60e947906248edbedbf7cab6a0a29bd858112dd6bbe9bd6c7",
+  "rule_5.md": "c40555a1a10552bbc3086dcf8d98f8ec0651024c804d63a33b5e3f9c47298e75",
+  "rule_6.md": "35ad12bad1a790c8fe2036276262fb8b1ee8098eecee5cc811755d1967ca7830",
+  "rule_7.md": "7e9362f7ed0a89ff9ba8eed45731161fc0dc5d8b56371beed70701be08e8a0aa",
+  "rule_8.md": "3f232191ae4d1dd2ac0650c8ba35a374abd637cab0dda05422cb0b4acb3af038",
+  "rule_9.md": "3d891e8bdd5fcfc1aa756c52eecebb63b0788d8c349f7c8ccb9bbfec4d4441d2",
+  "rule_10.md": "be5ec83a0d4b45f3fce3d646fef654ccb3eae4ea18730c2fae5e75230176330e",
+  "rule_11.md": "b8411622a2df6870ecae68ec7b75054eb3c817eb3b62b4be4e844a2371ffd30b"
+ },
+ "aiConfigHash": "db7f3d5f03cac5ad2933d76294ead3161ad5ba1af7bbea48e0157238100f109b"
+}

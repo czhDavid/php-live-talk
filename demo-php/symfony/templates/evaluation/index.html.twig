@@ -1,0 +1,45 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Evaluation runs{% endblock %}
+
+{% block body %}
+<div class="stack">
+    <section class="stack">
+        <div>
+            <h1>Evaluation runs</h1>
+            <p class="muted">How well the pipeline matches human moderators, one saved run per row, newest first.</p>
+        </div>
+        {{ include('evaluation/_gap.html.twig') }}
+    </section>
+
+    {% if runs is empty %}
+        <div class="card" data-test="empty">
+            <p class="reason">No evaluation runs saved yet.</p>
+            <p class="muted">Start one with <code>bin/console app:evaluate --sample 50 --seed 1</code>; its report appears here.</p>
+        </div>
+    {% else %}
+        <ol class="run-list" aria-label="Saved runs">
+            {% for run in runs %}
+                {% set metrics = run.metrics %}
+                <li class="card run-item" data-test="run" data-run-id="{{ run.id }}">
+                    <div class="row spread">
+                        <a class="run-id" href="{{ path('app_evaluation_run', {runId: run.id}) }}"><code>{{ run.id }}</code></a>
+                        <span class="muted run-meta">{{ run.startedAt ? run.startedAt|date('Y-m-d H:i') : 'start time unknown' }}</span>
+                    </div>
+                    {% if run.finished %}
+                        <div class="headline-row">
+                            <span><strong>{{ metrics.agreement|percent }}</strong> agreement</span>
+                            <span><strong>{{ metrics.rejectionPrecision|percent }}</strong> / <strong>{{ metrics.rejectionRecall|percent }}</strong> rejection precision / recall</span>
+                            <span><strong>{{ metrics.escalationRate|percent }}</strong> escalated</span>
+                            <span><strong>{{ metrics.examples ?? '?' }}</strong> examples{% if metrics.errors ?? 0 %}, {{ metrics.errors }} errors{% endif %}</span>
+                        </div>
+                    {% else %}
+                        <p class="row"><span class="badge tone-warn">unfinished</span> <span class="muted">{{ run.rowsWritten }} of {{ run.config.selection.selected ?? '?' }} examples written, no report yet. Finish it with <code>app:evaluate --resume={{ run.id }}</code>.</span></p>
+                    {% endif %}
+                    {{ include('evaluation/_config.html.twig', {run: run}) }}
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+</div>
+{% endblock %}

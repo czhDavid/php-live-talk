@@ -1,0 +1,28 @@
+{# The configuration snapshot of a run, compact. Expects `run` (SavedRun). #}
+{% set config = run.config %}
+{% set selection = config.selection ?? {} %}
+<dl class="fields config-fields">
+    <dt>dataset</dt>
+    <dd><code>{{ config.datasetPath ?? '?' }}</code> · {{ config.datasetSize ?? '?' }} examples{% if config.duplicatesDropped ?? 0 %}, {{ config.duplicatesDropped }} duplicates dropped{% endif %}</dd>
+    <dt>selection</dt>
+    <dd>
+        {{ selection.selected ?? '?' }} selected
+        {%- if selection.sample ?? null %} · sample {{ selection.sample }}{% endif %}
+        {%- if selection.seed ?? null %} · seed {{ selection.seed }}{% endif %}
+        {%- if selection.limit ?? null %} · limit {{ selection.limit }}{% endif %}
+    </dd>
+    <dt>corrections</dt>
+    <dd>
+        {%- if config.correctionsPath ?? null -%}
+            {{ (config.correctedAnswerIds ?? [])|length }} applied{% if config.correctedAnswerIds ?? [] %} ({{ config.correctedAnswerIds|join(', ') }}){% endif %}
+        {%- else -%}
+            none
+        {%- endif -%}
+    </dd>
+    <dt>prompts</dt>
+    <dd>{{ (config.promptHashes ?? {})|length }} files{% if config.aiConfigHash ?? null %} · ai.yaml <code>{{ config.aiConfigHash|slice(0, 12) }}</code>{% endif %}</dd>
+    {% if run.models is not empty %}
+        <dt>models</dt>
+        <dd>{% for stage, ids in run.models %}{{ stage }}: {{ ids|join(', ') }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+    {% endif %}
+</dl>

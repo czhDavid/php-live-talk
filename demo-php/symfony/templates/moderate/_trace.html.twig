@@ -1,5 +1,6 @@
 {# The moderation trace of an outcome (a Verdict or a PendingReview) as a stage timeline.
-   Expects `outcome` and `review` (the moderated text). Shared by the moderate and pending pages. #}
+   Expects `outcome` and `review` (the moderated text). Shared by the moderate, pending and evaluation pages.
+   Optional `show_profiler_link` (default true): false hides the link to the latest profile, e.g. for a saved evaluation trace. #}
 {# Styling hints only: titles and building-block labels by stage name, then by stage kind.
    A stage that matches neither still renders, titled after its name. #}
 {% set stage_titles = {
@@ -38,7 +39,7 @@
         <h2 id="trace-heading">Moderation trace</h2>
         <div class="row">
             <span class="tag tag-gap">Fills a gap: fixed pipeline (ReviewModerator)</span>
-            {% if app.debug %}
+            {% if app.debug and (show_profiler_link ?? true) %}
                 <a class="tag tag-ai" data-test="profiler-link" href="{{ path('_profiler', {token: 'latest', panel: 'ai'}) }}" target="_blank" rel="noopener">Symfony AI profiler panel: every model call &rarr;</a>
             {% endif %}
         </div>

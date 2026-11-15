@@ -1,0 +1,182 @@
+{% extends 'base.html.twig' %}
+{% import 'evaluation/_value.html.twig' as report %}
+
+{% block title %}Evaluation run {{ run.id }}{% endblock %}
+
+{% macro not_in_run(ticket) %}
+    <p class="muted not-in-run">Not in this run: its report has no such data ({{ ticket }} adds it).</p>
+{% endmacro %}
+
+{% block body %}
+{% set metrics = run.metrics %}
+<div class="stack">
+    <section class="stack">
+        <p><a href="{{ path('app_evaluation_runs') }}">&larr; All evaluation runs</a></p>
+        <div>
+            <h1>Run <code>{{ run.id }}</code></h1>
+            <p class="muted">{{ run.startedAt ? 'Started ' ~ run.startedAt|date('Y-m-d H:i') : 'Start time unknown' }}</p>
+        </div>
+        {{ include('evaluation/_gap.html.twig') }}
+        <div class="card" data-test="run-config">
+            <h2>Configuration snapshot</h2>
+            {{ include('evaluation/_config.html.twig', {run: run}) }}
+        </div>
+    </section>
+
+    {% if not run.finished %}
+        <div class="card" data-test="unfinished">
+            <p class="row"><span class="badge tone-warn">unfinished</span> {{ run.rowsWritten }} of {{ run.config.selection.selected ?? '?' }} examples written, no report yet.</p>
+            <p class="muted">Finish it with <code>bin/console app:evaluate --resume={{ run.id }}</code>; the metrics appear here once it has.</p>
+        </div>
+    {% else %}
+        <section class="stack" aria-labelledby="headline-heading">
+            <h2 id="headline-heading">Headline metrics</h2>
+            <p class="muted">Against the (corrected) human verdicts. {{ metrics.examples ?? '?' }} examples scored{% if metrics.errors ?? 0 %}, {{ metrics.errors }} left out after a moderation error{% endif %}. An escalated example counts with its provisional decision; automatic accuracy scores the {{ metrics.automaticDecisions ?? '?' }} automatic decisions alone. Rejection is the positive class.</p>
+            <dl class="metric-grid" data-test="headline">
+                {% for key, label in {
+                    agreement: 'Agreement',
+                    rejectionPrecision: 'Rejection precision',
+                    rejectionRecall: 'Rejection recall',
+                    rejectionF1: 'Rejection F1',
+                    falseRejectionRate: 'False-rejection rate',
+                    missedViolationRate: 'Missed-violation rate',
+                    escalationRate: 'Escalation rate',
+                    automaticAccuracy: 'Accuracy, automatic only',
+                } %}
+                    <div class="card metric" data-metric="{{ key }}"><dt>{{ label }}</dt><dd class="metric-value">{{ (metrics[key] ?? null)|percent }}</dd></div>
+                {% endfor %}
+                <div class="card metric" data-metric="guardrailFalsePositives"><dt>Guardrail false positives</dt><dd class="metric-value">{{ metrics.guardrailFalsePositives ?? '–' }}</dd></div>
+            </dl>
+        </section>
+
+        <section class="stack" aria-labelledby="confusion-heading">
+            <h2 id="confusion-heading">Confusion matrix</h2>
+            <div class="table-scroll">
+                <table class="data-table" data-test="confusion">
+                    <thead><tr><th scope="col">human &darr; / pipeline &rarr;</th><th scope="col">approved</th><th scope="col">rejected</th><th scope="col">escalated</th></tr></thead>
+                    <tbody>
+                        {% for human, outcomes in metrics.confusionMatrix ?? {} %}
+                            <tr data-human="{{ human }}">
+                                <th scope="row">{{ human }}</th>
+                                {% for outcome in ['approved', 'rejected', 'escalated'] %}<td>{{ outcomes[outcome] ?? 0 }}</td>{% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="stack" aria-labelledby="per-rule-heading">
+            <h2 id="per-rule-heading">Per-rule metrics</h2>
+            {% if (metrics.perRule ?? []) is not empty %}
+                <p class="muted">Only over the {{ metrics.ruleLabelledExamples ?? '?' }} examples whose label correction names rules; a rule counts as flagged when its agent says <em>violated</em>.</p>
+                <div class="table-scroll">
+                    <table class="data-table" data-test="per-rule">
+                        <thead><tr><th scope="col">rule</th><th scope="col">labelled</th><th scope="col">flagged</th><th scope="col">true positives</th><th scope="col">precision</th><th scope="col">recall</th></tr></thead>
+                        <tbody>
+                            {% for rule, m in metrics.perRule %}
+                                <tr data-rule="{{ rule }}"><th scope="row">{{ rule }}</th><td>{{ m.labelled }}</td><td>{{ m.flagged }}</td><td>{{ m.truePositives }}</td><td>{{ m.precision|percent }}</td><td>{{ m.recall|percent }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="muted" data-test="per-rule">No label in this run names rules, so there are no per-rule scores (the export records only approved or rejected).</p>
+            {% endif %}
+            <h3>Rules fired on human-rejected answers</h3>
+            <p class="muted">A diagnostic, not a score: which rule agents found a violation in answers the humans rejected.</p>
+            {% if (metrics.rulesFiredOnHumanRejected ?? []) is not empty %}
+                <div class="table-scroll">
+                    <table class="data-table" data-test="rules-fired">
+                        <thead><tr><th scope="col">rule</th><th scope="col">human-rejected answers flagged</th></tr></thead>
+                        <tbody>
+                            {% for rule, count in metrics.rulesFiredOnHumanRejected %}
+                                <tr data-rule="{{ rule }}"><th scope="row">{{ rule }}</th><td>{{ count }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="muted" data-test="rules-fired">No rule fired on a human-rejected answer.</p>
+            {% endif %}
+        </section>
+
+        <section class="stack" aria-labelledby="disagreements-heading" id="disagreements">
+            <h2 id="disagreements-heading">Disagreements with the humans</h2>
+            <p class="muted">Each one opens its moderation trace. Candidates for a human to re-check, never automatic label corrections.</p>
+            <nav class="row filter-nav" aria-label="Filter disagreements">
+                <a href="{{ path('app_evaluation_run', {runId: run.id}) }}#disagreements"{% if kind is null %} aria-current="true"{% endif %}>All ({{ disagreement_count }})</a>
+                {% for case in kinds %}
+                    <a href="{{ path('app_evaluation_run', {runId: run.id, kind: case.value}) }}#disagreements"{% if kind == case %} aria-current="true"{% endif %}>{{ case.label }} ({{ run.disagreements(case)|length }})</a>
+                {% endfor %}
+            </nav>
+            {% if disagreements is empty %}
+                <p class="muted" data-test="no-disagreements">No disagreements{{ kind ? ' of this kind' }}.</p>
+            {% else %}
+                <ol class="disagreement-list">
+                    {% for row in disagreements %}
+                        {% set row_kind = row|disagreement %}
+                        <li class="card disagreement" data-test="disagreement" data-answer-id="{{ row.answerId }}">
+                            <div class="row spread">
+                                <span class="badge tone-{{ row_kind.value == 'false_rejection' ? 'bad' : 'warn' }}">{{ row_kind.label }}</span>
+                                <span class="muted pending-meta">answer <code>{{ row.answerId }}</code> · question {{ row.questionId ?? '?' }} · {{ (row.text ?? '')|length }} chars</span>
+                            </div>
+                            <p class="review-text">{{ row.text ?? '' }}</p>
+                            {{ include('evaluation/_verdicts.html.twig', {row: row}) }}
+                            {% if (row.violatedRules ?? []) is not empty or (row.borderlineRules ?? []) is not empty %}
+                                <div class="row">
+                                    {% for rule in row.violatedRules ?? [] %}<code class="pill pill-bad">{{ rule }}</code>{% endfor %}
+                                    {% for rule in row.borderlineRules ?? [] %}<code class="pill">{{ rule }} borderline</code>{% endfor %}
+                                </div>
+                            {% endif %}
+                            <p><a class="button" data-test="trace-link" href="{{ path('app_evaluation_example', {runId: run.id, answerId: row.answerId}) }}">Open trace &rarr;</a></p>
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% endif %}
+        </section>
+
+        <section class="stack" aria-labelledby="cost-heading" data-test="cost">
+            <h2 id="cost-heading">Cost and latency</h2>
+            {% set cost = run.optionalSection('cost') %}
+            {% if cost is empty %}
+                {{ _self.not_in_run('ticket 09') }}
+            {% else %}
+                <div class="card">{{ report.value(cost) }}</div>
+            {% endif %}
+        </section>
+
+        <section class="stack" aria-labelledby="breakdowns-heading" data-test="breakdowns">
+            <h2 id="breakdowns-heading">Per question and per length</h2>
+            {% set breakdowns = run.optionalSection('breakdowns') %}
+            {% if breakdowns is empty %}
+                {{ _self.not_in_run('ticket 11') }}
+            {% else %}
+                {% for key, breakdown in breakdowns %}
+                    <h3>{{ key }}</h3>
+                    {{ report.value(breakdown, key == 'perQuestion' ? 'question' : 'group') }}
+                {% endfor %}
+            {% endif %}
+        </section>
+
+        <section class="stack" aria-labelledby="candidates-heading" data-test="correction-candidates">
+            <h2 id="candidates-heading">Correction candidates</h2>
+            {% set candidates = run.optionalSection('correctionCandidates').correctionCandidates ?? [] %}
+            {% if candidates is empty %}
+                {{ _self.not_in_run('ticket 11') }}
+            {% else %}
+                <p class="muted">Disagreements a human should look at. Nothing is corrected automatically.</p>
+                {{ report.value(candidates, '#') }}
+            {% endif %}
+        </section>
+
+        {% set other = run.otherData %}
+        {% if other is not empty %}
+            <section class="stack" aria-labelledby="other-heading" data-test="other-data">
+                <h2 id="other-heading">Other report data</h2>
+                <div class="card">{{ report.value(other) }}</div>
+            </section>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

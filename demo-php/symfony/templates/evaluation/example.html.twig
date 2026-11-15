@@ -1,0 +1,40 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Answer {{ row.answerId }} · run {{ run.id }}{% endblock %}
+
+{% block body %}
+<div class="stack">
+    <section class="stack">
+        <p class="row">
+            <a href="{{ path('app_evaluation_run', {runId: run.id}) }}#disagreements">&larr; Run <code>{{ run.id }}</code></a>
+            <a href="{{ path('app_evaluation_runs') }}">All evaluation runs</a>
+        </p>
+        <div>
+            <h1>Answer <code>{{ row.answerId }}</code></h1>
+            <p class="muted">Review {{ row.reviewId ?? '?' }} · question {{ row.questionId ?? '?' }}{% if row.answeredAt ?? null %} · answered {{ row.answeredAt }}{% endif %} · {{ (row.durationMs ?? 0)|round }} ms · {{ row.promptTokens ?? 0 }} in / {{ row.completionTokens ?? 0 }} out tokens</p>
+        </div>
+        <div class="card stack">
+            <div class="row spread">
+                {% if disagreement %}
+                    <span class="badge tone-{{ disagreement.value == 'false_rejection' ? 'bad' : 'warn' }}" data-test="disagreement-kind">{{ disagreement.label }}</span>
+                {% else %}
+                    <span class="badge tone-ok">agrees with the human</span>
+                {% endif %}
+                <span class="tag tag-gap">Fills a gap: evaluation report row</span>
+            </div>
+            {{ include('evaluation/_verdicts.html.twig', {row: row}) }}
+            {% if row.labelRules ?? [] %}
+                <p class="muted">Corrected label names {{ row.labelRules|join(', ') }}.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    {% if outcome %}
+        {{ include('moderate/_trace.html.twig', {outcome: outcome, review: row.text ?? '', show_profiler_link: false}) }}
+    {% else %}
+        <div class="banner banner-error" data-test="no-trace">
+            No trace to draw: the moderation failed{% if row.error ?? null %} ({{ row.error }}){% endif %}. Error rows are left out of the metrics and run again on resume.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
