@@ -86,6 +86,41 @@ final class ModerateReviewCommandTest extends KernelTestCase
         self::assertStringNotContainsString('approved', $tester->getDisplay());
     }
 
+    public function testEachStageIsPrintedAsSoonAsItHasRun(): void
+    {
+        $tester = $this->commandTester();
+        $displayWhenRule7Ran = '';
+        self::getContainer()->get(ScriptedModel::class)->replyForRule('rule_7', static function () use ($tester, &$displayWhenRule7Ran): string {
+            $displayWhenRule7Ran = $tester->getDisplay();
+
+            return self::VIOLATED;
+        });
+
+        $tester->execute(['review' => 'Plat 45 000 Kč.']);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertStringContainsString("Stage: guardrail\n", $displayWhenRule7Ran);
+        self::assertStringContainsString("Stage: rule_6\n", $displayWhenRule7Ran);
+        self::assertStringNotContainsString("Stage: rule_7\n", $displayWhenRule7Ran);
+        self::assertSame(1, substr_count($tester->getDisplay(), "Stage: rule_7\n"));
+    }
+
+    public function testTheStagesCompletedBeforeAFailureAreStillPrinted(): void
+    {
+        $tester = $this->commandTester();
+        self::getContainer()->get(ScriptedModel::class)->replyForRule('rule_7', 'not json');
+
+        $tester->execute(['review' => 'Výplata včas.']);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        $display = $tester->getDisplay();
+        self::assertStringContainsString("Stage: injection_check\n", $display);
+        self::assertStringContainsString("Stage: guardrail\n", $display);
+        self::assertStringContainsString("Stage: rule_6\n", $display);
+        self::assertStringNotContainsString("Stage: rule_7\n", $display);
+        self::assertStringContainsString('rule_7', $display, 'the error names the failed stage');
+    }
+
     private function commandTester(): CommandTester
     {
         $tester = new CommandTester((new Application(self::bootKernel()))->find('app:moderate-review'));

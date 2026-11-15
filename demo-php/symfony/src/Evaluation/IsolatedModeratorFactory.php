@@ -16,6 +16,7 @@ use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Workflow\WorkflowInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Builds a ReviewModerator with the same agents as the real one, but with Symfony AI's
@@ -36,6 +37,7 @@ final readonly class IsolatedModeratorFactory
         private LockFactory $locks,
         #[Target('review_moderation')]
         private WorkflowInterface $workflow,
+        private EventDispatcherInterface $events,
     ) {
     }
 
@@ -50,6 +52,7 @@ final readonly class IsolatedModeratorFactory
             new InMemoryPendingReviewIndex(),
             $this->locks,
             $this->workflow,
+            $this->events,
         );
     }
 }

@@ -24,9 +24,11 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Uid\UuidV7;
 use Symfony\Component\Workflow\WorkflowInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Entry point of the moderation pipeline: moderate a review, list pending reviews, resolve one.
+ * Each finished stage is dispatched as a TraceEntryRecorded event as it happens.
  *
  * Fills a Symfony AI gap: Symfony AI has no fixed multi-step pipeline (MultiAgent routes to one
  * agent, subagents are model-driven), so this service calls the agents in a fixed order itself,
@@ -52,6 +54,7 @@ final readonly class ReviewModerator
         private LockFactory $locks,
         #[Target('review_moderation')]
         private WorkflowInterface $workflow,
+        private EventDispatcherInterface $events,
     ) {
     }
 
@@ -82,7 +85,8 @@ final readonly class ReviewModerator
         $this->workflow->apply($run, 'check_rules');
         $findings = [];
         foreach ($this->ruleAgentNames() as $ruleId) {
-            [$findings[], $trace[]] = $this->checkRule($ruleId, $review);
+            [$findings[], $entry] = $this->checkRule($ruleId, $review);
+            $trace[] = $this->recorded($entry);
         }
         $checks = RuleChecks::fromFindings($findings);
         $provisional = $checks->provisionalDecision();
@@ -98,7 +102,8 @@ final readonly class ReviewModerator
         }
 
         $this->workflow->apply($run, 'run_final_pass');
-        [$finalPass, $trace[]] = $this->finalPass->review($review, $provisional, $checks->findings);
+        [$finalPass, $entry] = $this->finalPass->review($review, $provisional, $checks->findings);
+        $trace[] = $this->recorded($entry);
 
         // On the automatic path the final pass can't flip the decision; disagreement escalates, once.
         if (FinalPassAgreement::Disagree === $finalPass->agreement) {
@@ -156,32 +161,33 @@ final readonly class ReviewModerator
 
             $run = ModerationRun::awaitingHuman();
             $trace = $pending->trace;
-            $trace[] = TraceEntry::record(
+            $trace[] = $this->recorded(TraceEntry::record(
                 Stage::HumanReview->value,
                 \sprintf('%s | %s', TraceEntry::summarize($pending->review), $pending->reason->value),
                 $decision,
                 $outcome->value,
                 hrtime(true),
-            );
+            ));
 
             if (null === $paused) {
                 // The guardrail was unsure, so no policy agent sees the text: the human decision stands alone.
                 $this->workflow->apply($run, 'decide_without_final_pass');
-                $trace[] = TraceEntry::record(
+                $trace[] = $this->recorded(TraceEntry::record(
                     Stage::FinalPass->value,
                     \sprintf('%s | human decision: %s', TraceEntry::summarize($pending->review), $outcome->value),
                     new SkippedStage('The guardrail was unsure whether this review is an injection attempt, so no policy agent sees it; the human decision is final.'),
                     StageDecision::Skipped->value,
                     hrtime(true),
-                );
+                ));
             } else {
                 // The final pass judges the human's decision; disagreement stays in the trace and is not applied.
                 $this->workflow->apply($run, 'resume');
-                [, $trace[]] = $this->finalPass->resume(
+                [, $entry] = $this->finalPass->resume(
                     $paused,
                     self::humanAnswer($decision, $outcome),
                     \sprintf('%s | human decision: %s', TraceEntry::summarize($pending->review), $outcome->value),
                 );
+                $trace[] = $this->recorded($entry);
                 $this->workflow->apply($run, 'decide');
             }
 
@@ -203,7 +209,7 @@ final readonly class ReviewModerator
     private function pause(string $review, EscalationReason $reason, RuleChecks $checks, array $trace, string $why): PendingReview
     {
         [$messages, $entry] = $this->finalPass->askHuman($review, $checks->provisionalDecision(), $checks->findings, $reason, $why);
-        $trace[] = $entry;
+        $trace[] = $this->recorded($entry);
         $question = $entry->output instanceof HumanReviewRequest ? $entry->output->question : '';
 
         $pending = new PendingReview(
@@ -239,13 +245,13 @@ final readonly class ReviewModerator
             $finding->evidence,
             rtrim($finding->reason, '.'),
         );
-        $trace[] = TraceEntry::record(
+        $trace[] = $this->recorded(TraceEntry::record(
             Stage::HumanReview->value,
             \sprintf('%s | %s', TraceEntry::summarize($review), EscalationReason::GuardrailSuspicious->value),
             new HumanReviewRequest(EscalationReason::GuardrailSuspicious, $question, PausedBy::Guardrail),
             StageDecision::Waiting->value,
             $start,
-        );
+        ));
 
         $pending = new PendingReview(
             id: (new UuidV7())->toRfc4122(),
@@ -335,17 +341,17 @@ final readonly class ReviewModerator
      */
     private function runGuardrailAndShortcut(string $review, array &$trace): Verdict|GuardrailFinding|null
     {
-        $trace[] = $entry = $this->guardrail->checkPatterns($review);
+        $trace[] = $entry = $this->recorded($this->guardrail->checkPatterns($review));
         if (GuardrailOutcome::Injection->value === $entry->decision) {
             return new Verdict(Decision::Rejected, [], [], DecidedBy::Guardrail, $trace);
         }
 
-        $trace[] = $entry = $this->emptyReviewShortcut->check($review);
+        $trace[] = $entry = $this->recorded($this->emptyReviewShortcut->check($review));
         if (StageDecision::Empty->value === $entry->decision) {
             return new Verdict(Decision::Approved, [], [], DecidedBy::EmptyReviewShortcut, $trace);
         }
 
-        $trace[] = $entry = $this->guardrail->checkWithAgent($review);
+        $trace[] = $entry = $this->recorded($this->guardrail->checkWithAgent($review));
         if (GuardrailOutcome::Injection->value === $entry->decision) {
             return new Verdict(Decision::Rejected, [], [], DecidedBy::Guardrail, $trace);
         }
@@ -354,6 +360,16 @@ final readonly class ReviewModerator
         }
 
         return null;
+    }
+
+    /**
+     * Announces a finished stage (TraceEntryRecorded) before it joins the trace.
+     */
+    private function recorded(TraceEntry $entry): TraceEntry
+    {
+        $this->events->dispatch(new TraceEntryRecorded($entry));
+
+        return $entry;
     }
 
     /**
