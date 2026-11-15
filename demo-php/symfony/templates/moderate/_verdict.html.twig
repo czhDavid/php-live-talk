@@ -1,0 +1,27 @@
+{% set tone = verdict.decision.value|decision_tone %}
+<div class="card stage-card tone-border-{{ tone }}" data-test="verdict">
+    <div class="row spread">
+        <span class="verdict-decision" style="color: var(--{{ tone }})">{{ verdict.decision.value }}</span>
+        <span class="muted">decided by <strong>{{ verdict.decidedBy.value }}</strong></span>
+    </div>
+    {% if verdict.violations is not empty %}
+        <div>
+            <h3>Violated rules</h3>
+            <ul class="findings">
+                {% for violation in verdict.violations %}
+                    <li><code>{{ violation.ruleId }}</code>: <q>{{ violation.evidence }}</q>. {{ violation.reason }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+    {% if verdict.borderline is not empty %}
+        <div>
+            <h3>Borderline rules</h3>
+            <ul class="findings">
+                {% for rule in verdict.borderline %}
+                    <li><code>{{ rule.ruleId }}</code>: <q>{{ rule.evidence }}</q>. {{ rule.reason }} <span class="badge tone-warn">{{ rule.resolution.value|replace({'_': ' '}) }}</span></li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+</div>

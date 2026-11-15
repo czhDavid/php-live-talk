@@ -1,0 +1,29 @@
+{# One trace entry, drawn generically: stage name, decision, output fields, duration and tokens. #}
+{% set tone = entry.decision|decision_tone %}
+{% set fields = entry.output|output_fields %}
+<article class="card stage-card tone-border-{{ tone }}" data-stage="{{ entry.stage }}">
+    <div class="row spread">
+        <span class="stage-name">{{ entry.stage }}</span>
+        <span class="badge tone-{{ tone }}">{{ entry.decision }}</span>
+    </div>
+    {% if fields.evidence ?? '' %}
+        <blockquote>{{ fields.evidence }}</blockquote>
+    {% endif %}
+    {% if fields.reason ?? '' %}
+        <p class="reason">{{ fields.reason }}</p>
+    {% endif %}
+    {% set rest = fields|filter((value, name) => name not in ['evidence', 'reason'] and value != '' and value != entry.stage and value != entry.decision) %}
+    {% if rest is not empty %}
+        <dl class="fields">
+            {% for name, value in rest %}
+                <dt>{{ name }}</dt><dd>{{ value }}</dd>
+            {% endfor %}
+        </dl>
+    {% endif %}
+    <div class="meta">
+        <span>{{ entry.durationMs|round }} ms</span>
+        {% if entry.tokenUsage %}
+            <span>{{ entry.tokenUsage.promptTokens ?? '?' }} in / {{ entry.tokenUsage.completionTokens ?? '?' }} out tokens</span>
+        {% endif %}
+    </div>
+</article>
