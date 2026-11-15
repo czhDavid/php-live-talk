@@ -35,7 +35,7 @@ final class PendingReviewsController extends AbstractController
     #[Route('/pending/{id}', name: 'app_pending_review', methods: ['GET', 'POST'])]
     public function resolve(string $id, Request $request): Response
     {
-        $pending = $this->find($id);
+        $pending = $this->moderator->pendingReview($id);
         if (null === $pending) {
             return $this->render('pending/gone.html.twig', ['id' => $id], new Response(status: Response::HTTP_NOT_FOUND));
         }
@@ -78,17 +78,6 @@ final class PendingReviewsController extends AbstractController
         foreach ([ResolveReviewType::DECIDE_RULES, ResolveReviewType::APPROVE, ResolveReviewType::REJECT] as $action) {
             if ($form->has($action) && ($button = $form->get($action)) instanceof ClickableInterface && $button->isClicked()) {
                 return $action;
-            }
-        }
-
-        return null;
-    }
-
-    private function find(string $id): ?PendingReview
-    {
-        foreach ($this->moderator->pendingReviews() as $pending) {
-            if ($pending->id === $id) {
-                return $pending;
             }
         }
 

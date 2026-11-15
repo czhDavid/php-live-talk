@@ -34,8 +34,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * agent, subagents are model-driven), so this service calls the agents in a fixed order itself,
  * moving a ModerationRun through the `review_moderation` state machine (Symfony Workflow).
  *
- * The store and the index are constructor arguments so the evaluation can pass in-memory ones
- * (Symfony AI's InMemoryMessageStore and InMemoryPendingReviewIndex) and create no real pending reviews.
+ * The evaluation derives a copy with in-memory human-review storage (withHumanReviewStorage():
+ * Symfony AI's InMemoryMessageStore and InMemoryPendingReviewIndex), so it creates no real pending reviews.
  */
 final readonly class ReviewModerator
 {
@@ -56,6 +56,14 @@ final readonly class ReviewModerator
         private WorkflowInterface $workflow,
         private EventDispatcherInterface $events,
     ) {
+    }
+
+    /**
+     * The same pipeline with other human-review storage (the evaluation passes in-memory ones).
+     */
+    public function withHumanReviewStorage(MessageStoreInterface $pausedRuns, PendingReviewIndex $pendingReviews): self
+    {
+        return new self($this->agents, $this->guardrail, $this->emptyReviewShortcut, $this->finalPass, $pausedRuns, $pendingReviews, $this->locks, $this->workflow, $this->events);
     }
 
     /**
@@ -127,6 +135,14 @@ final readonly class ReviewModerator
     public function pendingReviews(): array
     {
         return $this->pendingReviews->all();
+    }
+
+    /**
+     * A pending review by id; null when it is unknown or already resolved.
+     */
+    public function pendingReview(string $id): ?PendingReview
+    {
+        return $this->pendingReviews->get($id);
     }
 
     /**
