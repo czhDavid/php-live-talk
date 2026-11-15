@@ -12,6 +12,8 @@ use App\Evaluation\EvaluationReport;
 use App\Evaluation\EvaluationRequest;
 use App\Evaluation\EvaluationRow;
 use App\Evaluation\LengthBucket;
+use App\Evaluation\RunConfig;
+use App\Evaluation\Selection;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
@@ -99,10 +101,7 @@ final readonly class EvaluateCommand
                 default => $this->evaluation->run(new EvaluationRequest(
                     $dataset ?? $this->defaultDataset,
                     $noCorrections ? null : ($corrections ?? $this->defaultCorrections),
-                    $limit,
-                    $sample,
-                    $seed,
-                    $stratify,
+                    new Selection($limit, $sample, $seed, $stratify),
                     $record ? EvaluationMode::Record : EvaluationMode::Live,
                 ), $onRow),
             };
@@ -124,7 +123,7 @@ final readonly class EvaluateCommand
     {
         $m = $report->metrics;
         $config = $report->config;
-        $corrected = array_filter((array) ($config['correctedAnswerIds'] ?? []), \is_string(...));
+        $corrected = $config->correctedAnswerIds;
         $tokens = [0, 0];
         foreach ($report->rows as $row) {
             $tokens[0] += $row->promptTokens;
@@ -141,7 +140,7 @@ final readonly class EvaluateCommand
                 self::sample($config),
                 $m->examples,
                 $m->errors,
-                $config['duplicatesDropped'] ?? 0,
+                $config->duplicatesDropped,
                 \sprintf('%d%s', \count($corrected), [] === $corrected ? '' : ' ('.implode(', ', $corrected).')'),
                 self::percent($m->agreement),
                 self::percent($m->rejectionPrecision),
@@ -154,7 +153,7 @@ final readonly class EvaluateCommand
                 $m->guardrailFalsePositives,
                 \sprintf('%d / %d', ...$tokens),
                 self::cost($report),
-                null === $report->latency?->p50Ms ? 'n/a' : \sprintf('%d ms / %d ms%s', $report->latency->p50Ms, $report->latency->p95Ms, 'replay' === ($config['mode'] ?? null) ? ' (replay, not the model)' : ''),
+                null === $report->latency?->p50Ms ? 'n/a' : \sprintf('%d ms / %d ms%s', $report->latency->p50Ms, $report->latency->p95Ms, EvaluationMode::Replay === $config->mode ? ' (replay, not the model)' : ''),
             ]],
         );
 
@@ -204,32 +203,22 @@ final readonly class EvaluateCommand
         }
     }
 
-    /**
-     * @param array<string, mixed> $config
-     */
-    private static function sample(array $config): string
+    private static function sample(RunConfig $config): string
     {
-        $selection = \is_array($config['selection'] ?? null) ? $config['selection'] : [];
-        $sample = $selection['sample'] ?? null;
-        if (!\is_int($sample)) {
+        $selection = $config->selection;
+        if (null === $selection->sample) {
             return 'all';
         }
-        $strata = \is_array($selection['strata'] ?? null) ? $selection['strata'] : [];
-        $stratified = true === ($selection['stratify'] ?? false)
-            ? ', stratified: '.implode(', ', array_map(static fn (int|string $verdict, mixed $n): string => \sprintf('%s %d', $verdict, \is_int($n) ? $n : 0), array_keys($strata), $strata))
+        $stratified = $selection->stratify
+            ? ', stratified: '.implode(', ', array_map(static fn (string $verdict, int $n): string => \sprintf('%s %d', $verdict, $n), array_keys($selection->strata), $selection->strata))
             : '';
 
-        return \sprintf('%d (seed %s%s)', $sample, \is_int($selection['seed'] ?? null) ? $selection['seed'] : '?', $stratified);
+        return \sprintf('%d (seed %s%s)', $selection->sample, $selection->seed ?? '?', $stratified);
     }
 
-    /**
-     * @param array<string, mixed> $config
-     */
-    private static function mode(array $config): string
+    private static function mode(RunConfig $config): string
     {
-        $mode = \is_string($config['mode'] ?? null) ? $config['mode'] : 'live';
-
-        return 'replay' === $mode && \is_string($config['replayOf'] ?? null) ? 'replay of '.$config['replayOf'] : $mode;
+        return EvaluationMode::Replay === $config->mode && null !== $config->replayOf ? 'replay of '.$config->replayOf : $config->mode->value;
     }
 
     private static function cost(EvaluationReport $report): string

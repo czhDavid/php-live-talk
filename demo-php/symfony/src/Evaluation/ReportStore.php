@@ -33,32 +33,29 @@ final readonly class ReportStore
     ) {
     }
 
-    /**
-     * @param array<string, mixed> $config
-     */
-    public function create(string $runId, array $config): string
+    public function create(RunConfig $config): string
     {
-        $directory = $this->directory($runId);
+        $directory = $this->directory($config->runId);
         if ($this->filesystem->exists($directory)) {
-            throw new EvaluationException(\sprintf('Evaluation run "%s" already exists.', $runId));
+            throw new EvaluationException(\sprintf('Evaluation run "%s" already exists.', $config->runId));
         }
-        $this->filesystem->dumpFile($directory.'/'.self::CONFIG, $this->serializer->serialize($config, 'json', [JsonEncode::OPTIONS => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES]));
+        $this->filesystem->dumpFile($directory.'/'.self::CONFIG, $this->serializer->serialize($config->toArray(), 'json', [JsonEncode::OPTIONS => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES]));
         $this->filesystem->touch($directory.'/'.self::ROWS);
 
         return $directory;
     }
 
     /**
-     * @return array<string, mixed>
+     * @throws EvaluationException when the run is unknown or its config.json is unreadable
      */
-    public function config(string $runId): array
+    public function config(string $runId): RunConfig
     {
         $path = $this->directory($runId).'/'.self::CONFIG;
         if (!is_file($path)) {
             throw new EvaluationException(\sprintf('Unknown evaluation run "%s" (no %s in %s).', $runId, self::CONFIG, $this->reportsDir));
         }
 
-        return $this->decodeFile($path);
+        return RunConfig::fromArray($this->decodeFile($path));
     }
 
     public function appendRow(string $runId, EvaluationRow $row): void
@@ -87,7 +84,7 @@ final readonly class ReportStore
     public function writeReport(EvaluationReport $report): void
     {
         $this->filesystem->dumpFile($report->directory.'/'.self::REPORT, $this->serializer->serialize(
-            ['config' => $report->config, 'models' => $report->models, 'metrics' => $report->metrics, 'correctionCandidates' => $report->correctionCandidates, 'cost' => $report->cost, 'latency' => $report->latency, 'rows' => $report->rows],
+            ['config' => $report->config->toArray(), 'models' => $report->models, 'metrics' => $report->metrics, 'correctionCandidates' => $report->correctionCandidates, 'cost' => $report->cost, 'latency' => $report->latency, 'rows' => $report->rows],
             'json',
             [JsonEncode::OPTIONS => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION, AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
         ));

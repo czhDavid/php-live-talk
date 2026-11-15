@@ -6,6 +6,7 @@ namespace App\Tests\Command;
 
 use App\Evaluation\Evaluation;
 use App\Evaluation\EvaluationRequest;
+use App\Evaluation\Selection;
 use App\Tests\Support\ScriptedModel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -76,7 +77,7 @@ final class CompareRunsCommandTest extends KernelTestCase
             : '{"ruleId": "rule_7", "outcome": "clear", "evidence": "", "reason": "Nothing found."}');
 
         return self::getContainer()->get(Evaluation::class)
-            ->run(new EvaluationRequest(self::FIXTURES.'/answers.csv', self::FIXTURES.'/label-corrections.csv', limit: 4))
+            ->run(new EvaluationRequest(self::FIXTURES.'/answers.csv', self::FIXTURES.'/label-corrections.csv', new Selection(limit: 4)))
             ->runId;
     }
 

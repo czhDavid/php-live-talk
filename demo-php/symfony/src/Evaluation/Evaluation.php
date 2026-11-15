@@ -18,8 +18,6 @@ use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
 use App\Moderation\TraceEntry;
 use App\Moderation\Verdict;
-use Random\Engine\Mt19937;
-use Random\Randomizer;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
@@ -67,9 +65,8 @@ final readonly class Evaluation
             throw new \InvalidArgumentException('A replay starts from a recorded run: use Evaluation::replay().');
         }
         $dataset = $this->loader->load($request->datasetPath, $request->correctionsPath);
-        $seed = null !== $request->sample ? ($request->seed ?? random_int(1, 2 ** 31 - 1)) : $request->seed;
 
-        return $this->start($dataset, $request->datasetPath, $request->correctionsPath, $request->limit, $request->sample, $seed, $request->stratify, $request->mode, null, $onRow);
+        return $this->start($dataset, $request->datasetPath, $request->correctionsPath, $request->selection->withSeedForSample(), $request->mode, null, $onRow);
     }
 
     /**
@@ -85,20 +82,17 @@ final readonly class Evaluation
     public function replay(string $recordedRunId, ?callable $onRow = null): EvaluationReport
     {
         $recorded = $this->reports->config($recordedRunId);
-        /** @var array{mode?: string, datasetPath: string, correctionsPath: ?string, datasetHash: string, selection: array{limit: ?int, sample: ?int, seed: ?int, stratify?: bool}, promptHashes: array<string, string>, aiConfigHash: string} $recorded */
-        if (EvaluationMode::Record->value !== ($recorded['mode'] ?? null)) {
-            throw new EvaluationException(\sprintf('Run "%s" was not recorded (mode: %s); only a run started with --record can be replayed.', $recordedRunId, $recorded['mode'] ?? 'live'));
+        if (EvaluationMode::Record !== $recorded->mode) {
+            throw new EvaluationException(\sprintf('Run "%s" was not recorded (mode: %s); only a run started with --record can be replayed.', $recordedRunId, $recorded->mode->value));
         }
-        if ([$recorded['promptHashes'], $recorded['aiConfigHash']] != array_values($this->promptSnapshot())) {
+        if ([$recorded->promptHashes, $recorded->aiConfigHash] != array_values($this->promptSnapshot())) {
             throw new ReplayException(\sprintf('Cannot replay run "%s": the prompts or ai.yaml changed since it was recorded, so the recorded responses no longer answer the current requests. Record a new run (--record).', $recordedRunId));
         }
-        $dataset = $this->loader->load($recorded['datasetPath'], $recorded['correctionsPath']);
-        if ($recorded['datasetHash'] !== $dataset->hash) {
+        $dataset = $this->loader->load($recorded->datasetPath, $recorded->correctionsPath);
+        if ($recorded->datasetHash !== $dataset->hash) {
             throw new ReplayException(\sprintf('Cannot replay run "%s": the dataset changed since it was recorded. Record a new run (--record).', $recordedRunId));
         }
-        $selection = $recorded['selection'];
-        $stratify = $selection['stratify'] ?? false;
-        [$selected] = self::select($dataset->examples, $selection['sample'], $selection['seed'], $selection['limit'], $stratify);
+        [$selected] = Sampler::draw($dataset->examples, $recorded->selection);
         $missing = array_diff(
             array_map(static fn (Example $example): string => $example->answerId, $selected),
             array_map(static fn (EvaluationRow $row): string => $row->answerId, $this->reports->rows($recordedRunId)),
@@ -107,7 +101,7 @@ final readonly class Evaluation
             throw new ReplayException(\sprintf('Cannot replay run "%s": %d selected example(s) were never recorded (the recording was interrupted). Resume it first (--resume=%s).', $recordedRunId, \count($missing), $recordedRunId));
         }
 
-        return $this->start($dataset, $recorded['datasetPath'], $recorded['correctionsPath'], $selection['limit'], $selection['sample'], $selection['seed'], $stratify, EvaluationMode::Replay, $recordedRunId, $onRow);
+        return $this->start($dataset, $recorded->datasetPath, $recorded->correctionsPath, $recorded->selection, EvaluationMode::Replay, $recordedRunId, $onRow);
     }
 
     /**
@@ -121,8 +115,7 @@ final readonly class Evaluation
     public function resume(string $runId, ?callable $onRow = null): EvaluationReport
     {
         $config = $this->reports->config($runId);
-        /** @var array{datasetPath: string, correctionsPath: ?string, datasetHash: string, correctionsHash: ?string, selection: array{limit: ?int, sample: ?int, seed: ?int, stratify?: bool}, promptHashes: array<string, string>, aiConfigHash: string} $config */
-        $dataset = $this->loader->load($config['datasetPath'], $config['correctionsPath']);
+        $dataset = $this->loader->load($config->datasetPath, $config->correctionsPath);
         $this->assertUnchanged($config, $dataset);
 
         $done = [];
@@ -131,54 +124,54 @@ final readonly class Evaluation
                 $done[$row->answerId] = $row;
             }
         }
-        $selection = $config['selection'];
-        [$examples] = self::select($dataset->examples, $selection['sample'], $selection['seed'], $selection['limit'], $selection['stratify'] ?? false);
+        [$examples] = Sampler::draw($dataset->examples, $config->selection);
 
-        return $this->execute($runId, $this->reports->directory($runId), $config, $examples, $done, $onRow);
+        return $this->execute($this->reports->directory($runId), $config, $examples, $done, $onRow);
     }
 
     /**
      * @param ?callable(EvaluationRow, string): void $onRow
      */
-    private function start(Dataset $dataset, string $datasetPath, ?string $correctionsPath, ?int $limit, ?int $sample, ?int $seed, bool $stratify, EvaluationMode $mode, ?string $replayOf, ?callable $onRow): EvaluationReport
+    private function start(Dataset $dataset, string $datasetPath, ?string $correctionsPath, Selection $selection, EvaluationMode $mode, ?string $replayOf, ?callable $onRow): EvaluationReport
     {
-        [$examples, $strata] = self::select($dataset->examples, $sample, $seed, $limit, $stratify);
+        [$examples, $selection] = Sampler::draw($dataset->examples, $selection);
 
         $runId = (new \DateTimeImmutable())->format('Ymd-His').'-'.bin2hex(random_bytes(3));
-        $config = [
-            'runId' => $runId,
-            'startedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
-            'datasetPath' => realpath($datasetPath) ?: $datasetPath,
-            'datasetHash' => $dataset->hash,
-            'datasetSize' => \count($dataset->examples),
-            'duplicatesDropped' => $dataset->duplicatesDropped,
-            'correctionsPath' => null === $correctionsPath ? null : (realpath($correctionsPath) ?: $correctionsPath),
-            'correctionsHash' => $dataset->correctionsHash,
-            'correctedAnswerIds' => $dataset->correctedAnswerIds,
-            'selection' => ['limit' => $limit, 'sample' => $sample, 'seed' => $seed, 'selected' => \count($examples)]
-                + ($stratify ? ['stratify' => true, 'strata' => $strata] : []),
-            ...$this->promptSnapshot(),
-            'mode' => $mode->value,
-            'replayOf' => $replayOf,
-            'prices' => $this->prices->all(),
-        ];
-        $directory = $this->reports->create($runId, $config);
+        $snapshot = $this->promptSnapshot();
+        $config = new RunConfig(
+            runId: $runId,
+            startedAt: (new \DateTimeImmutable())->format(\DATE_ATOM),
+            datasetPath: realpath($datasetPath) ?: $datasetPath,
+            datasetHash: $dataset->hash,
+            datasetSize: \count($dataset->examples),
+            duplicatesDropped: $dataset->duplicatesDropped,
+            correctionsPath: null === $correctionsPath ? null : (realpath($correctionsPath) ?: $correctionsPath),
+            correctionsHash: $dataset->correctionsHash,
+            correctedAnswerIds: $dataset->correctedAnswerIds,
+            selection: $selection,
+            promptHashes: $snapshot['promptHashes'],
+            aiConfigHash: $snapshot['aiConfigHash'],
+            mode: $mode,
+            replayOf: $replayOf,
+            prices: $this->prices->all(),
+        );
+        $directory = $this->reports->create($config);
 
-        return $this->execute($runId, $directory, $config, $examples, [], $onRow);
+        return $this->execute($directory, $config, $examples, [], $onRow);
     }
 
     /**
-     * @param array<string, mixed>                   $config
      * @param list<Example>                          $examples
      * @param array<string, EvaluationRow>           $done     by answer id
      * @param ?callable(EvaluationRow, string): void $onRow
      */
-    private function execute(string $runId, string $directory, array $config, array $examples, array $done, ?callable $onRow): EvaluationReport
+    private function execute(string $directory, RunConfig $config, array $examples, array $done, ?callable $onRow): EvaluationReport
     {
-        $mode = EvaluationMode::tryFrom(\is_string($config['mode'] ?? null) ? $config['mode'] : '') ?? EvaluationMode::Live;
+        $runId = $config->runId;
+        $mode = $config->mode;
         $cassettes = match ($mode) {
             EvaluationMode::Record => $directory.'/'.self::CASSETTES,
-            EvaluationMode::Replay => $this->reports->directory(\is_string($config['replayOf'] ?? null) ? $config['replayOf'] : throw new EvaluationException(\sprintf('Replay run "%s" names no recorded run.', $runId))).'/'.self::CASSETTES,
+            EvaluationMode::Replay => $this->reports->directory($config->replayOf ?? throw new EvaluationException(\sprintf('Replay run "%s" names no recorded run.', $runId))).'/'.self::CASSETTES,
             EvaluationMode::Live => null,
         };
         $moderator = $this->moderators->create();
@@ -320,75 +313,15 @@ final readonly class Evaluation
         return ['promptHashes' => $hashes, 'aiConfigHash' => (string) hash_file('sha256', $this->aiConfigFile)];
     }
 
-    /**
-     * @param array{datasetHash: string, correctionsHash: ?string, promptHashes: array<string, string>, aiConfigHash: string} $config
-     */
-    private function assertUnchanged(array $config, Dataset $dataset): void
+    private function assertUnchanged(RunConfig $config, Dataset $dataset): void
     {
         $changed = array_keys(array_filter([
-            'the dataset' => $config['datasetHash'] !== $dataset->hash,
-            'the label corrections' => $config['correctionsHash'] !== $dataset->correctionsHash,
-            'the prompts or ai.yaml' => [$config['promptHashes'], $config['aiConfigHash']] != array_values($this->promptSnapshot()),
+            'the dataset' => $config->datasetHash !== $dataset->hash,
+            'the label corrections' => $config->correctionsHash !== $dataset->correctionsHash,
+            'the prompts or ai.yaml' => [$config->promptHashes, $config->aiConfigHash] != array_values($this->promptSnapshot()),
         ]));
         if ([] !== $changed) {
             throw new EvaluationException(\sprintf('Cannot resume: %s changed since the run started. Start a new run instead.', implode(', ', $changed)));
         }
-    }
-
-    /**
-     * A seeded sample (per human verdict when stratified), then the limit. Both keep dataset order.
-     *
-     * @param list<Example> $examples
-     *
-     * @return array{list<Example>, array<string, int>} the selection, and the sample size per human verdict when stratified
-     */
-    private static function select(array $examples, ?int $sample, ?int $seed, ?int $limit, bool $stratify = false): array
-    {
-        $strata = [];
-        if ([] !== $examples && null !== $sample && $sample > 0 && $sample < \count($examples)) {
-            $randomizer = new Randomizer(new Mt19937($seed));
-            if ($stratify) {
-                $byVerdict = [];
-                foreach ($examples as $key => $example) {
-                    $byVerdict[$example->humanVerdict->value][$key] = $example;
-                }
-                ksort($byVerdict);
-                $strata = self::allocate(array_map(\count(...), $byVerdict), $sample);
-                $keys = [];
-                foreach ($byVerdict as $verdict => $stratum) {
-                    if ($strata[$verdict] > 0) {
-                        $keys = [...$keys, ...$randomizer->pickArrayKeys($stratum, $strata[$verdict])];
-                    }
-                }
-            } else {
-                // Keys come back in dataset order, so the sample keeps the file's order.
-                $keys = $randomizer->pickArrayKeys($examples, $sample);
-            }
-            $examples = array_values(array_intersect_key($examples, array_flip($keys)));
-        }
-
-        return [null === $limit ? $examples : \array_slice($examples, 0, $limit), $strata];
-    }
-
-    /**
-     * Proportional allocation with largest remainders, so the sizes add up to the sample.
-     *
-     * @param array<string, int> $sizes stratum => examples in it
-     *
-     * @return array<string, int> stratum => examples to draw from it
-     */
-    private static function allocate(array $sizes, int $sample): array
-    {
-        $total = array_sum($sizes);
-        $quotas = array_map(static fn (int $size): float => $sample * $size / $total, $sizes);
-        $allocation = array_map(static fn (float $quota): int => (int) floor($quota), $quotas);
-        $remainders = array_map(static fn (float $quota, int $whole): float => $quota - $whole, $quotas, $allocation);
-        $remainders = array_combine(array_keys($quotas), $remainders);
-        arsort($remainders);
-        foreach (\array_slice(array_keys($remainders), 0, $sample - array_sum($allocation)) as $stratum) {
-            ++$allocation[$stratum];
-        }
-
-        return $allocation;
     }
 }

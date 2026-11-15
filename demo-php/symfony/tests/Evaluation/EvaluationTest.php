@@ -8,6 +8,7 @@ use App\Evaluation\Evaluation;
 use App\Evaluation\EvaluationRequest;
 use App\Evaluation\EvaluationRow;
 use App\Evaluation\Outcome;
+use App\Evaluation\Selection;
 use App\Moderation\Decision;
 use App\Moderation\ReviewModerator;
 use App\Tests\Support\ScriptedModel;
@@ -258,7 +259,7 @@ final class EvaluationTest extends KernelTestCase
         self::assertSame(['1001', '1002', '1003'], $this->ids($limited->rows));
         self::assertCount(4, $first->rows);
         self::assertSame($this->ids($first->rows), $this->ids($second->rows));
-        self::assertSame(['limit' => null, 'sample' => 4, 'seed' => 42, 'selected' => 4], $first->config['selection']);
+        self::assertSame(['limit' => null, 'sample' => 4, 'seed' => 42, 'selected' => 4], $first->config->selection->toArray());
     }
 
     public function testAStratifiedSampleKeepsTheHumanVerdictProportions(): void
@@ -272,7 +273,7 @@ final class EvaluationTest extends KernelTestCase
         self::assertSame($this->ids($first->rows), $this->ids($second->rows));
         $ids = $this->ids($first->rows);
         self::assertSame($ids, array_values(array_intersect(['1001', '1002', '1003', '1004', '1005', '1006', '1007', '1008', '1009', '1010'], $ids)), 'dataset order is kept');
-        self::assertSame(['limit' => null, 'sample' => 4, 'seed' => 7, 'selected' => 4, 'stratify' => true, 'strata' => ['approved' => 3, 'rejected' => 1]], $first->config['selection']);
+        self::assertSame(['limit' => null, 'sample' => 4, 'seed' => 7, 'selected' => 4, 'stratify' => true, 'strata' => ['approved' => 3, 'rejected' => 1]], $first->config->selection->toArray());
     }
 
     public function testAResumedStratifiedRunSelectsTheSameExamples(): void
@@ -335,7 +336,7 @@ final class EvaluationTest extends KernelTestCase
 
     private function fixtureRequest(?int $limit = null, ?int $sample = null, ?int $seed = null, bool $stratify = false): EvaluationRequest
     {
-        return new EvaluationRequest(self::FIXTURES.'/answers.csv', self::FIXTURES.'/label-corrections.csv', $limit, $sample, $seed, $stratify);
+        return new EvaluationRequest(self::FIXTURES.'/answers.csv', self::FIXTURES.'/label-corrections.csv', new Selection($limit, $sample, $seed, $stratify));
     }
 
     /**

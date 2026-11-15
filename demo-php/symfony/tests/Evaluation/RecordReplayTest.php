@@ -10,6 +10,7 @@ use App\Evaluation\EvaluationReport;
 use App\Evaluation\EvaluationRequest;
 use App\Evaluation\EvaluationRow;
 use App\Evaluation\Replay\ReplayException;
+use App\Evaluation\Selection;
 use App\Tests\Support\FakeBedrock;
 use App\Tests\Support\ScriptedModel;
 use App\Tests\Support\SwitchablePlatform;
@@ -47,8 +48,8 @@ final class RecordReplayTest extends KernelTestCase
 
         self::assertSame($liveCalls, $this->fakeBedrock()->requestCount(), 'The replay made live calls.');
         self::assertNotSame($recorded->runId, $replayed->runId);
-        self::assertSame('replay', $replayed->config['mode']);
-        self::assertSame($recorded->runId, $replayed->config['replayOf']);
+        self::assertSame(EvaluationMode::Replay, $replayed->config->mode);
+        self::assertSame($recorded->runId, $replayed->config->replayOf);
         self::assertSame($this->outcomes($recorded), $this->outcomes($replayed));
         self::assertSame('rejected', $this->outcomes($replayed)['1004']);
         self::assertSame($recorded->cost?->promptTokens, $replayed->cost?->promptTokens);
@@ -98,13 +99,13 @@ final class RecordReplayTest extends KernelTestCase
         $replayed = $this->evaluation()->replay($recorded->runId);
 
         self::assertSame(array_keys($this->outcomes($recorded)), array_keys($this->outcomes($replayed)));
-        self::assertSame($recorded->config['selection'], $replayed->config['selection']);
+        self::assertEquals($recorded->config->selection, $replayed->config->selection);
         self::assertSame($liveCalls, $this->fakeBedrock()->requestCount());
     }
 
     private function request(?int $limit = null, ?int $sample = null, ?int $seed = null, bool $stratify = false, EvaluationMode $mode = EvaluationMode::Live): EvaluationRequest
     {
-        return new EvaluationRequest(self::FIXTURES.'/answers.csv', self::FIXTURES.'/label-corrections.csv', $limit, $sample, $seed, $stratify, $mode);
+        return new EvaluationRequest(self::FIXTURES.'/answers.csv', self::FIXTURES.'/label-corrections.csv', new Selection($limit, $sample, $seed, $stratify), $mode);
     }
 
     /**
