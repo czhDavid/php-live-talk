@@ -6,7 +6,8 @@ namespace App\Evaluation;
 
 /**
  * What to evaluate. A sample is drawn first (seeded, so it is reproducible), then the limit
- * keeps the first N of what remains, in dataset order.
+ * keeps the first N of what remains, in dataset order. A stratified sample keeps the share of
+ * approved and rejected answers, so a small sample still has human rejections to score.
  */
 final readonly class EvaluationRequest
 {
@@ -15,6 +16,7 @@ final readonly class EvaluationRequest
      * @param ?int    $limit           only the first N examples
      * @param ?int    $sample          a random sample of N examples
      * @param ?int    $seed            the sample's seed; a random one is picked and recorded when null
+     * @param bool    $stratify        draw the sample per human verdict, in the dataset's proportions
      */
     public function __construct(
         public string $datasetPath,
@@ -22,6 +24,7 @@ final readonly class EvaluationRequest
         public ?int $limit = null,
         public ?int $sample = null,
         public ?int $seed = null,
+        public bool $stratify = false,
     ) {
     }
 }
