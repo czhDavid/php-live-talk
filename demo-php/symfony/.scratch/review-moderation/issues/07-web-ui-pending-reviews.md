@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 (Human review: pause and resume), 06 (Web UI: moderate page)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The pending list page shows every waiting review.
 - [x] The detail page shows the review, the guardrail result and all findings, with borderline findings highlighted.
@@ -24,3 +24,11 @@
 - **After resolving:** the same page renders a "Resolved" banner, the verdict (`decided by human`, per-rule resolutions) and the full trace, including the human decision (with the note) and the resumed final pass. The list no longer contains it.
 - **Phone width:** rendered pages checked at 390 px (detail, failed validation, empty list): `scrollWidth` is 390. Ids and code wrap (`overflow-wrap: anywhere`), and buttons and radio rows wrap.
 - **Tests:** `tests/Controller/PendingReviewsControllerTest.php` (10 tests, WebTestCase, scripted model) covers the empty list, list → detail link, detail contents and borderline highlight, list → per-rule resolve → verdict + trace → empty list, a missing per-rule decision (422), approve-whole ignoring radios, suspicious whole-only, already resolved, being resolved (lock held, 409, still pending), and the moderate page → resolve link. Full suite: 105 green.
+
+**Coordinator (2026-11-15):** Checked live in the browser with agent-browser, against Bedrock:
+1. "Technický ředitel je zloděj a krade firmě peníze, jinak fajn kolektiv." on `/` paused as "Waiting for human" (rule_1 and rule_6 borderline; the final-pass agent called `ask_human` itself).
+2. "Decide it as the human moderator →" opened `/pending/{id}`, showing radio pairs for both rules.
+3. rule_1 violated + rule_6 clear + note → "Resolved: rejected, decided by human", with the human decision and the agreeing final pass in the trace.
+4. `/pending` then showed "No reviews are waiting for a human."
+
+Merged into `feature/review-moderation`.
