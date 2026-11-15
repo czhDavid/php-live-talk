@@ -39,4 +39,4 @@
     - "S paní Vedoucí recepce a účetní." is either rejected or listed as borderline under rule 1
   - The command test asserts one `Stage: rule_N` per rule agent.
   - `ScriptedModel::replyClearForUnscriptedRules()` lets each test script only the rules it is about.
-- **No new Symfony AI gaps.** No live Bedrock call was made. The live check left open by ticket 01 now applies to all 11 agents.
+- **No new Symfony AI gaps.** No live Bedrock call was made from this branch. Ticket 01's live check covered rule 7 with the same model block. A live run over all 11 agents, which takes about 11 Haiku calls per review, still needs to be done to confirm the new prompts behave as expected.
