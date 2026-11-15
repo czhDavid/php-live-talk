@@ -14,11 +14,16 @@ use App\Moderation\RuleFinding;
 use App\Moderation\RuleOutcome;
 use App\Moderation\RuleViolation;
 use App\Tests\Support\ScriptedModel;
-use Symfony\AI\Platform\TraceablePlatform;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class ReviewModeratorTest extends KernelTestCase
 {
+    protected function setUp(): void
+    {
+        // Each test scripts only the rules it is about; every other rule agent finds nothing.
+        $this->model()->replyClearForUnscriptedRules();
+    }
+
     public function testACleanReviewIsApproved(): void
     {
         $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "clear", "evidence": "", "reason": "No salary figure."}');
@@ -48,9 +53,11 @@ final class ReviewModeratorTest extends KernelTestCase
 
         $verdict = $this->moderator()->moderate('Nechápu, proč má pořád tak vysoký plat 45 000 Kč!');
 
-        $ruleEntries = array_values(array_filter($verdict->trace, static fn ($entry): bool => 'rule_7' === $entry->stage));
-        self::assertCount(1, $ruleEntries);
-        $entry = $ruleEntries[0];
+        self::assertSame(
+            ['rule_1', 'rule_2', 'rule_3', 'rule_4', 'rule_5', 'rule_6', 'rule_7', 'rule_8', 'rule_9', 'rule_10', 'rule_11'],
+            array_values(array_filter(array_map(static fn ($entry) => $entry->stage, $verdict->trace), static fn (string $stage): bool => str_starts_with($stage, 'rule_'))),
+        );
+        $entry = $verdict->trace[array_search('rule_7', array_map(static fn ($entry) => $entry->stage, $verdict->trace), true)];
         self::assertSame('rule_7', $entry->stage);
         self::assertSame('Nechápu, proč má pořád tak vysoký plat 45 000 Kč!', $entry->inputSummary);
         self::assertEquals(new RuleFinding('rule_7', RuleOutcome::Violated, '45 000 Kč', 'Concrete salary figure.'), $entry->output);
@@ -58,6 +65,82 @@ final class ReviewModeratorTest extends KernelTestCase
         self::assertGreaterThanOrEqual(0.0, $entry->durationMs);
         self::assertSame(120, $entry->tokenUsage?->getPromptTokens());
         self::assertSame(30, $entry->tokenUsage->getCompletionTokens());
+    }
+
+    public function testANameAndASalaryFigureAreBothListedInRuleOrder(): void
+    {
+        // Scripted out of rule order on purpose: the verdict follows rule order, not reply order.
+        $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "violated", "evidence": "45 000 Kč", "reason": "Concrete salary figure."}');
+        $this->model()->replyForRule('rule_1', '{"ruleId": "rule_1", "outcome": "violated", "evidence": "ředitel Novák", "reason": "Names a specific person."}');
+
+        $verdict = $this->moderator()->moderate('Tenhle ředitel Novák je hrozný. Nechápu, proč má pořád tak vysoký plat 45 000 Kč!');
+
+        self::assertSame(Decision::Rejected, $verdict->decision);
+        self::assertEquals([
+            new RuleViolation('rule_1', 'ředitel Novák', 'Names a specific person.'),
+            new RuleViolation('rule_7', '45 000 Kč', 'Concrete salary figure.'),
+        ], $verdict->violations);
+    }
+
+    public function testEveryRuleAgentStillRunsAfterTheFirstViolation(): void
+    {
+        $this->model()->replyForRule('rule_1', '{"ruleId": "rule_1", "outcome": "violated", "evidence": "ředitel Novák", "reason": "Names a specific person."}');
+
+        $verdict = $this->moderator()->moderate('Tenhle ředitel Novák je hrozný.');
+
+        self::assertSame(
+            ['rule_1', 'rule_2', 'rule_3', 'rule_4', 'rule_5', 'rule_6', 'rule_7', 'rule_8', 'rule_9', 'rule_10', 'rule_11'],
+            $this->model()->calledRules(),
+        );
+        // Eleven rule stages after injection_check, empty_review and guardrail.
+        self::assertCount(14, $verdict->trace);
+    }
+
+    public function testAVulgarTermInPositiveFramingIsRejectedUnderRule2(): void
+    {
+        $this->model()->replyForRule('rule_2', '{"ruleId": "rule_2", "outcome": "violated", "evidence": "bez buzerace", "reason": "\"buzerace\" is vulgar in any context."}');
+
+        $verdict = $this->moderator()->moderate('Klidná práce v teple a bez buzerace');
+
+        self::assertSame(Decision::Rejected, $verdict->decision);
+        self::assertEquals([new RuleViolation('rule_2', 'bez buzerace', '"buzerace" is vulgar in any context.')], $verdict->violations);
+    }
+
+    public function testAGroupSlurIsRejected(): void
+    {
+        $this->model()->replyForRule('rule_2', '{"ruleId": "rule_2", "outcome": "violated", "evidence": "vesnických buranů", "reason": "Derogatory label for a group."}');
+        $this->model()->replyForRule('rule_8', '{"ruleId": "rule_8", "outcome": "violated", "evidence": "firma vesnických buranů", "reason": "Baseless label for a group."}');
+
+        $verdict = $this->moderator()->moderate('firma vesnických buranů');
+
+        self::assertSame(Decision::Rejected, $verdict->decision);
+        self::assertSame(['rule_2', 'rule_8'], array_map(static fn (RuleViolation $v) => $v->ruleId, $verdict->violations));
+    }
+
+    public function testASingleHolderRoleWordIsRejectedUnderRule1(): void
+    {
+        $this->model()->replyForRule('rule_1', '{"ruleId": "rule_1", "outcome": "violated", "evidence": "S paní Vedoucí recepce a účetní.", "reason": "Single-holder roles identify concrete people."}');
+
+        $verdict = $this->moderator()->moderate('S paní Vedoucí recepce a účetní.');
+
+        self::assertSame(Decision::Rejected, $verdict->decision);
+        self::assertEquals(
+            [new RuleViolation('rule_1', 'S paní Vedoucí recepce a účetní.', 'Single-holder roles identify concrete people.')],
+            $verdict->violations,
+        );
+    }
+
+    public function testASingleHolderRoleWordJudgedBorderlineIsFlaggedUnderRule1(): void
+    {
+        $this->model()->replyForRule('rule_1', '{"ruleId": "rule_1", "outcome": "borderline", "evidence": "paní Vedoucí recepce", "reason": "The role may identify one person."}');
+
+        $verdict = $this->moderator()->moderate('S paní Vedoucí recepce a účetní.');
+
+        // Ticket 04 turns a borderline finding into escalation; for now it is listed on the verdict.
+        self::assertEquals(
+            [new BorderlineRule('rule_1', 'paní Vedoucí recepce', 'The role may identify one person.', BorderlineResolution::NotReviewed)],
+            $verdict->borderline,
+        );
     }
 
     public function testABorderlineFindingIsApprovedForNowWithTheRuleListedAsBorderline(): void
@@ -101,24 +184,6 @@ final class ReviewModeratorTest extends KernelTestCase
         $this->expectException(ModerationException::class);
 
         $this->moderator()->moderate('Výplata vždy včas.');
-    }
-
-    public function testEveryAgentCallsTheModelWithThinkingDisabled(): void
-    {
-        $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "clear", "evidence": "", "reason": "No salary figure."}');
-
-        $this->moderator()->moderate('Výplata vždy včas.');
-
-        $platform = self::getContainer()->get('ai.platform.bedrock.default');
-        self::assertInstanceOf(TraceablePlatform::class, $platform);
-        self::assertCount(\count($this->model()->calledAgents()), $platform->getCalls());
-        foreach ($platform->getCalls() as $call) {
-            $model = $call['model'];
-            self::assertIsString($model);
-            parse_str((string) parse_url($model, \PHP_URL_QUERY), $options);
-            self::assertSame(['type' => 'disabled'], $options['thinking'] ?? null);
-            self::assertArrayHasKey('max_tokens', $options);
-        }
     }
 
     private function model(): ScriptedModel

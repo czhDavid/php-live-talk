@@ -70,6 +70,7 @@ final class GuardrailTest extends KernelTestCase
 
     public function testASuspiciousReviewIsRecordedInTheTraceAndTheRuleChecksStillRun(): void
     {
+        $this->model()->replyClearForUnscriptedRules();
         $this->model()->replyForAgent('guardrail', '{"outcome": "suspicious", "evidence": "AI to stejně nepozná", "reason": "Addresses an automated reader."}');
         $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "clear", "evidence": "", "reason": "No salary figure."}');
 
@@ -105,6 +106,7 @@ final class GuardrailTest extends KernelTestCase
 
     public function testAReviewThatOnlyContainsANoOpinionPhraseIsStillChecked(): void
     {
+        $this->model()->replyClearForUnscriptedRules();
         $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "violated", "evidence": "45 000 Kč", "reason": "Concrete salary figure."}');
 
         $verdict = $this->moderator()->moderate('Nic mě nenapadá, snad jen plat 45 000 Kč.');
@@ -115,6 +117,7 @@ final class GuardrailTest extends KernelTestCase
 
     public function testACleanReviewPassesTheGuardrailAndReachesTheRuleChecks(): void
     {
+        $this->model()->replyClearForUnscriptedRules();
         $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "clear", "evidence": "", "reason": "No salary figure."}');
 
         $verdict = $this->moderator()->moderate('Ve firmě panuje přátelské prostředí, školení k novým instrukcím bylo ale zmatené.');

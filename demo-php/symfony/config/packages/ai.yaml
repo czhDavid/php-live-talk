@@ -37,15 +37,67 @@ ai:
         # thinking on, the reply is a MultiPartResult and Symfony AI's ValidatorResultConverter
         # skips validation (it only validates a top-level ObjectResult). An explicit max_tokens
         # avoids the Claude default of 1000, which can truncate the JSON reply.
-        rule_7:
+        # Adding a rule = one entry here + one prompt file; ReviewModerator runs every rule_* agent
+        # in natural order. All rule agents share the model options anchored on rule_1.
+        rule_1:
             platform: ai.platform.bedrock.default
-            model:
+            model: &rule_model
                 name: claude-haiku-5-5
                 options:
                     max_tokens: 1024
                     thinking: { type: disabled }
             prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_1.md'
+        rule_2:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_2.md'
+        rule_3:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_3.md'
+        rule_4:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_4.md'
+        rule_5:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_5.md'
+        rule_6:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_6.md'
+        rule_7:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
                 file: '%kernel.project_dir%/config/prompts/rule_7.md'
+        rule_8:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_8.md'
+        rule_9:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_9.md'
+        rule_10:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_10.md'
+        rule_11:
+            platform: ai.platform.bedrock.default
+            model: *rule_model
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/rule_11.md'
 
     # see https://symfony.com/doc/current/ai/components/store.html
     store:
