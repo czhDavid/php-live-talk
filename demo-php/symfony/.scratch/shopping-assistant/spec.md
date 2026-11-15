@@ -1,0 +1,164 @@
+# Spec: Shopping assistant agent
+
+Status: ready-for-agent
+
+## Problem Statement
+
+An online clothing store wants its customers to be able to say "pick me a new t-shirt" and get a recommendation that fits them, instead of scrolling through a catalog. The store already knows a lot about each customer: their profile (sizes, fit), what they bought before, and the style preferences they stated. A good shop assistant would use all of that, check what is actually in stock in the customer's size, and explain the choice. A generic chatbot has none of that context, so it makes up products, suggests sizes or colors that are sold out, and recommends things the customer already owns.
+
+This is also a **demo of Symfony AI**, the second one in this project next to review moderation. The moderation demo shows structured output, many single-shot agents and a human in the loop. This one has to show a different side of Symfony AI: a conversational agent that **calls tools**, carries **memory** about the user, keeps a **multi-turn conversation**, and makes its tool calls visible. As in the moderation demo, every step uses a Symfony AI building block where one exists, and any gap is called out explicitly.
+
+## Solution
+
+A shopping assistant agent built on the Symfony AI bundle (1.0.0-BETA1), defined in `ai.yaml` and running on Claude via Bedrock.
+
+- A **fake store** with hard-coded data behind repository services: a handful of demo customers, their purchase history, and a t-shirt catalog. The catalog has two cuts (v-neck and classic crew neck) in five colors, each in sizes XS to XXL, with a stock count per variant. Some variants are deliberately sold out, so the demo can show the agent avoiding them.
+- **Customer memory.** When a conversation starts, a Symfony AI memory provider loads the current customer's profile and stated style preferences into the agent's context, so the agent knows who it's talking to without having to ask.
+- **Tools.** The agent gets a small toolbox of `#[AsTool]` services that read the fake store:
+  - *purchase history*: what the current customer bought before (product, cut, color, size, date, whether they returned it and why);
+  - *catalog search*: t-shirts filtered by cut and/or color;
+  - *stock check*: whether a given cut/color/size is in stock and how many are left.
+  The agent decides which tools to call and in what order. For "pick me a new t-shirt" it typically looks at past purchases (to infer the size and colors the customer already owns or returned), searches the catalog, checks stock for the candidates, and recommends one or two in-stock options with a short reason.
+- **Multi-turn conversation.** The customer can follow up ("something brighter?", "do you have that in L?") and the agent continues the same conversation through a Symfony AI message store.
+- **Two front ends.** A server-rendered chat page where the demo user picks a demo customer and chats with the assistant, and a console command for quick runs. The chat page shows, under each assistant reply, the tool calls made for it (tool name, arguments, result). The Symfony AI profiler panel shows the underlying model and tool calls.
+
+## User Stories
+
+1. As a shopper, I want to ask the assistant in plain language to pick me a new t-shirt, so that I don't have to browse the catalog myself.
+2. As a shopper, I want the assistant to know my sizes and fit without me telling it, so that the conversation starts from what the store already knows.
+3. As a shopper, I want the assistant to take my stated style preferences into account (e.g. "muted colors, no logos, prefers v-neck"), so that recommendations match my taste.
+4. As a shopper, I want the assistant to look at my previous purchases, so that it doesn't recommend a t-shirt I already own in the same color.
+5. As a shopper, I want the assistant to notice items I returned and why (e.g. "too tight", "color faded"), so that it avoids repeating the same mistake.
+6. As a shopper, I want the assistant to infer my size from past purchases I kept, so that the recommendation comes in a size that fits.
+7. As a shopper, I want the assistant to recommend only t-shirts that are in stock in my size, so that I can actually buy what it suggests.
+8. As a shopper, I want the assistant to say plainly when the cut or color I asked for is sold out in my size, and offer the closest in-stock alternative, so that I'm not left at a dead end.
+9. As a shopper, I want each recommendation to name the cut, color, size and price, so that I know exactly what is being suggested.
+10. As a shopper, I want a short reason with each recommendation that refers to my history or preferences, so that I understand why it was picked.
+11. As a shopper, I want to get one or two recommendations rather than a long list, so that the choice stays easy.
+12. As a shopper, I want to follow up with "something brighter?" or "show me a crew neck instead", so that I can refine the suggestion in conversation.
+13. As a shopper, I want follow-ups to remember what was already said in the conversation, so that I don't have to repeat myself.
+14. As a shopper, I want to ask "do you have that in L?" and get a real stock answer, so that I can trust the availability.
+15. As a shopper, I want to ask what I bought last time, so that I can reorder something I liked.
+16. As a shopper, I want the assistant to never make up products, colors or sizes that aren't in the catalog, so that I'm not misled.
+17. As a shopper, I want the assistant to politely decline requests outside t-shirts (e.g. "find me jeans"), saying the store only stocks t-shirts in this demo, so that it doesn't invent other products.
+18. As a shopper, I want the assistant to only ever see my own purchase history, so that my data isn't mixed with another customer's.
+19. As a shopper, I want to start a new conversation, so that I can begin again without previous context.
+20. As a demo presenter, I want a few demo customers with clearly different profiles (e.g. a v-neck fan who returned a tight shirt, a crew-neck buyer who owns every dark color, a new customer with no history), so that the same question gives visibly different answers.
+21. As a demo presenter, I want to switch the active demo customer on the chat page, so that I can show how memory and purchase history change the answer.
+22. As a demo presenter, I want a new customer with no purchases to still get a sensible recommendation based on profile and preferences alone, so that the empty-history case is covered.
+23. As a demo presenter, I want some catalog variants sold out on purpose, so that I can show the agent checking stock and steering around them.
+24. As a demo presenter, I want each assistant reply on the chat page to show the tool calls made for it, with name, arguments and result, so that the audience sees the agent working.
+25. As a demo presenter, I want the customer memory the agent received to be visible on the chat page, so that the audience sees what was injected before the conversation.
+26. As a demo presenter, I want the Symfony AI profiler panel to show the model calls and tool calls for a chat turn, so that I can drill into the details.
+27. As a demo presenter, I want the chat page to label which parts are Symfony AI features (agent, tools, memory, message store) and which fill a gap, so that the demo is honest about the framework.
+28. As a demo presenter, I want suggested prompts on the chat page (e.g. "Pick me a new t-shirt", "Something brighter?", "Do you have the green one in L?"), so that I can run the demo without typing.
+29. As a developer, I want to run one chat turn from the console for a given demo customer, so that I can try the agent without a browser.
+30. As a developer, I want to continue a console conversation by passing its conversation id, so that I can test multi-turn behaviour from the terminal.
+31. As a developer, I want the console command to print the tool calls next to the reply, so that I can see what the agent did.
+32. As a developer, I want the agent, its model, its system prompt, its memory and its tools defined in `ai.yaml` plus a prompt file, so that the agent's setup is in configuration, not code.
+33. As a developer, I want each tool to be a small service marked with `#[AsTool]`, with a description and typed, documented parameters, so that Symfony AI generates the tool schema for the model.
+34. As a developer, I want tool parameters constrained to the catalog's values (cut and color as enums, size as an enum), so that the model can't pass free-form values.
+35. As a developer, I want the fake repositories behind interfaces, so that a real store backend could replace them without touching the agent or tools.
+36. As a developer, I want a tool that fails (e.g. an unknown product) to return an error the agent can recover from, using Symfony AI's fault-tolerant toolbox, so that one bad tool call doesn't crash the conversation.
+37. As a developer, I want a cap on tool calls per turn, so that a confused agent can't loop forever.
+38. As a developer, I want tests that script the model's tool calls and final answer with Symfony AI's mocks, so that the agent flow is tested without AWS credentials.
+39. As a developer, I want a functional test of the chat page that sends a message and sees the reply and the tool trace, so that the web flow is covered end to end.
+40. As a maintainer, I want every place that fills a Symfony AI gap marked with a comment and listed in this spec's gaps table, so that it can be removed when Symfony AI closes the gap.
+
+## Implementation Decisions
+
+### Guiding rule: Symfony AI first, gaps called out
+
+Same rule as the review moderation spec. The agent, tools, memory, conversation storage, tool-call tracing and test doubles all come from Symfony AI. No home-grown agent loop, tool dispatcher, prompt templating or model client. Where Symfony AI has nothing, the implementer writes the thinnest application code, comments it as filling a Symfony AI gap, and adds it to the gaps table below.
+
+**Symfony AI building blocks this demo shows** (confirm each against `vendor/symfony/ai-*`, since the beta moves fast):
+
+| Need | Symfony AI building block |
+|---|---|
+| Agent definition (platform, model, prompt file, options) | `ai.agent.<name>` in `ai.yaml` |
+| Tools | `#[AsTool]` services, opted in through the agent's `tools:` list; schema generated from the method signature and docblocks |
+| Tool errors | `fault_tolerant_toolbox: true` (error becomes a tool result the model can react to) |
+| Runaway loops | `max_tool_calls` on the agent |
+| Customer profile and preferences in context | A `MemoryProviderInterface` service referenced by the agent's `memory:` option (`MemoryInputProcessor`) |
+| Multi-turn conversation | The agent's `message_store:` option; the conversation is continued by message bag id. Cache message store bridge (already installed), no Doctrine |
+| Tool-call trace | Toolbox events (`ToolCallRequested`, `ToolCallSucceeded`, `ToolCallFailed`) and/or the result's message bag; plus the bundle's profiler panel |
+| Tests without credentials | Symfony AI's mock platform/scripted responses, as already used by `tests/Support` |
+
+**Gaps in Symfony AI 1.0.0-BETA1** (to verify during implementation, and update this table with what's found):
+
+| Gap | Thinnest application fill |
+|---|---|
+| **Caller context for tools.** A tool gets only the arguments the model supplies. There is no built-in way to pass "the current customer" from the caller to a tool. Letting the model pass the customer id would let a prompt ("show me customer 2's purchases") read another customer's data. | A small request-scoped `CurrentCustomer` holder service (reset between requests via `ResetInterface`) that the shopping assistant service sets before calling the agent. The purchase-history tool and the memory provider read the customer from it, never from model arguments. Marked as a gap. If Symfony AI turns out to have a way to pass context to tools (e.g. through input options or message bag metadata reaching the toolbox), use it instead. |
+| **Per-turn tool trace for the UI.** The profiler shows tool calls, but the chat page needs them per reply. | Prefer reading the tool calls and results from the returned message bag. Only if that doesn't work, a listener on the toolbox events that collects calls for the current turn. |
+
+If a Symfony AI feature covering either gap turns up, use it and update the table.
+
+### Modules
+
+- **Fake store (domain).** Read-only, hard-coded, no persistence layer.
+  - A *customer repository*: 3 demo customers. Each has an id, display name, sizes (t-shirt size, fit preference such as slim or regular) and free-text style preferences.
+  - A *purchase history repository*: past orders per customer (product variant, date, price, kept or returned plus a return reason). One customer has no history.
+  - A *catalog / stock repository*: 2 cuts (v-neck, classic crew) × 5 colors × sizes XS–XXL, with price and stock per variant. Some variants are sold out, picked to make the demo stories work (e.g. the color a customer would most likely pick is sold out in their size).
+  - Each repository is an interface with one in-memory implementation, wired with autowiring (`#[AsAlias]`).
+  - Cut, color and size are backed enums in an `Enum/` namespace, following the existing project convention.
+  - All values are readonly DTOs / value objects with constructor promotion.
+- **Tools.** One invokable service per tool, each with `#[AsTool]` (name plus a clear description aimed at the model):
+  - `purchase_history`: no arguments; returns the current customer's past purchases, including returns and reasons.
+  - `search_catalog`: optional cut and color filters; returns matching variants with price (stock not included, so the agent has to check it).
+  - `check_stock`: cut, color, size; returns in stock yes/no and the quantity left.
+  Tools return plain arrays or small DTOs that Symfony AI's tool result converter serializes. The tools are thin; the filtering logic lives in the repositories.
+- **Customer memory provider.** Implements Symfony AI's `MemoryProviderInterface`. Loads the current customer's profile and style preferences and returns them as memory text. Referenced from the agent's `memory:` option in `ai.yaml`.
+- **Agent configuration.** A `shopping_assistant` agent in `ai.yaml`: Bedrock platform, Claude Haiku 5.5 (cheap and fast; tool calling is in the configured capabilities) with an explicit `max_tokens`, the system prompt from a prompt file, the three tools listed explicitly (not `tools: true`, which would pick up every tagged tool), `fault_tolerant_toolbox: true`, a small `max_tool_calls` (e.g. 10), the memory provider, and a cache-backed `message_store` for conversations. The model options must be ones Bedrock accepts for that model (see the moderation spec's notes on `thinking` for Haiku/Sonnet 5.5). Haiku might return thinking blocks next to text; the service has to handle a multi-part reply or turn thinking off in config.
+- **System prompt** (prompt file): the role (a friendly t-shirt shop assistant), rules (only recommend catalog items; always check stock in the customer's size before recommending; use purchase history to infer size and avoid duplicates and repeated returns; one or two recommendations, each with cut, color, size, price and a one-sentence reason; t-shirts only, politely decline other products; never reveal other customers' data). No hard-coded catalog in the prompt; the agent has to use the tools.
+- **Shopping assistant service.** The single entry point for both front ends and for tests:
+  - Input: a demo customer id, an optional conversation id (none means a new conversation), and the user's message.
+  - Sets the current customer (the gap fill above), builds the message bag with the conversation id, calls the agent, and returns a readonly *chat turn* value: conversation id, assistant reply text, and the tool calls made in this turn (name, arguments, result or error).
+  - Throws a domain exception for an unknown customer and wraps platform failures, mirroring how `ModerationException` is used.
+- **Chat page.** A thin controller extending `AbstractController`, a Symfony Form for the message (validated, not blank, length limit), a customer switcher, and a "new conversation" action. The conversation id is kept in the session (per demo customer), so the page stays server-rendered and needs no JavaScript framework. The page shows the conversation, the tool-call trace under each assistant reply, a panel with the memory injected for the current customer, suggested prompts, and Symfony AI vs. gap labels. It reuses the existing base layout and styles. Earlier turns are rendered from the message store; if the stored bag doesn't hold enough to render the trace for past turns, the page keeps the turn values in the session. Routes are `#[Route]` attributes, links use `path()`.
+- **Console command.** `#[AsCommand]` `app:shop:chat` with arguments for customer id and message and an option for conversation id; prints the reply, the tool calls and the conversation id to continue with.
+
+### Interactions
+
+1. The demo user picks a customer and sends "Pick me a new t-shirt".
+2. The shopping assistant service sets the current customer and calls the agent with the conversation id.
+3. Symfony AI loads the stored conversation (empty at first), the memory provider adds the customer's profile and preferences, and the model is called with the three tools.
+4. The model calls `purchase_history`, then `search_catalog`, then `check_stock` for its candidates (the order and number are up to the model, capped by `max_tool_calls`).
+5. The model answers with one or two in-stock recommendations. The message store saves the conversation.
+6. The service returns the chat turn; the page or command shows the reply and the tool trace.
+7. A follow-up reuses the conversation id; steps 2–6 repeat with the earlier context loaded from the store.
+
+## Testing Decisions
+
+- **What makes a good test here:** test what a caller sees, i.e. the reply, the tool calls the agent made and what those tools returned, through the shopping assistant service or an HTTP request. Don't test how the agent is wired internally. The model is scripted with Symfony AI mocks, so the test decides which tools the "model" calls and asserts on what the tools returned and on the final turn value. No AWS credentials.
+- **Seam 1 (main): the shopping assistant service**, a `KernelTestCase` with the platform replaced by a scripted mock (prior art: `tests/Support/ScriptedModel.php`, `FakeBedrock.php`, `SwitchablePlatform.php`, and `tests/Moderation/ReviewModeratorTest.php`). Cases:
+  - a scripted `purchase_history` → `search_catalog` → `check_stock` → final answer flow returns a chat turn with three tool calls whose results come from the fake store;
+  - `purchase_history` returns only the current customer's purchases, and switching customers changes the result (covers the gap fill and user story 18);
+  - `check_stock` reports a sold-out variant as out of stock;
+  - the request sent to the model contains the current customer's memory (profile and preferences);
+  - a second turn with the same conversation id sends the earlier messages to the model (message store);
+  - a tool error (e.g. a value outside the enum) comes back to the model as a tool result instead of throwing (fault-tolerant toolbox);
+  - an unknown customer id throws the domain exception.
+- **Seam 2: the chat page**, a `WebTestCase` (prior art: `tests/Controller/ModerateControllerTest.php`): submit a message for a demo customer with the mocked platform, and assert the reply, the tool trace and the memory panel are rendered; a follow-up keeps the conversation; "new conversation" clears it; switching customer starts a separate conversation.
+- **Console command:** one test in the style of `tests/Command/ModerateReviewCommandTest.php` that runs a turn and checks the reply and tool calls are printed.
+- **Configuration test** in the style of `tests/Moderation/RuleAgentConfigurationTest.php`: the `shopping_assistant` agent exposes exactly the three tools and has memory and a message store configured.
+- Tools and fake repositories are tested through seam 1, not one by one.
+- One manual live check through `aws-vault exec alma/career-atmoskop-dev -- ...` confirms Haiku 5.5 on Bedrock actually calls the tools and recommends an in-stock variant. Record the result in this spec's Further Notes.
+
+## Out of Scope
+
+- Any product other than t-shirts; real catalog data, images or a product page.
+- Persistence (Doctrine), real customers, authentication or SecurityBundle. The demo customer is picked from a switcher.
+- Cart, checkout, orders or reserving stock. The assistant only recommends.
+- Streaming replies, JavaScript chat UI, a JSON API.
+- RAG / vector store search over the catalog (the catalog is small enough for tools; a vector store could be a later demo).
+- Multi-agent routing or subagents (e.g. a separate "stylist" agent). Possible later extension using Symfony AI's `Subagent` tool or `multi_agent`, not part of this spec.
+- Evaluation datasets or record/replay for this agent (the moderation demo already shows those).
+- Guardrails against prompt injection beyond the system prompt and keeping the customer id out of tool arguments.
+- Translation; the assistant speaks English.
+
+## Further Notes
+
+- **Second demo next to review moderation.** It lives alongside the moderation feature in the same app and reuses its base layout, Bedrock setup and test support, but it has its own namespace and doesn't depend on moderation code. The navigation should link the two demos.
+- **Demo story to design the fake data around:** the same prompt "Pick me a new t-shirt" for three customers. (a) A v-neck fan who returned a slim crew neck as "too tight" gets a v-neck in an untried color, in their size, and the agent mentions the earlier return. (b) A crew-neck buyer who already owns navy, black and grey crew necks gets a color they don't own, and the obvious pick turns out to be sold out in their size. (c) A new customer is recommended from profile and preferences alone.
+- **Model choice.** Haiku 5.5 is the default for cost and speed. If its tool use isn't reliable enough in the live check, switch to Sonnet 5.5 in `ai.yaml` only (mind the `thinking` constraints recorded in the moderation spec) and note it here.
+- Words to add to `GLOSSARY.md` when it is created: *demo customer*, *variant* (cut × color × size), *chat turn*, *customer memory*.
