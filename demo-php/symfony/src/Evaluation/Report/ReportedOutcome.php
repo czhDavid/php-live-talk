@@ -28,7 +28,14 @@ final class ReportedOutcome
     {
         $outcome = Outcome::tryFrom(self::string($row, 'outcome'));
         $decision = Decision::tryFrom(self::string($row, 'pipelineDecision'));
-        if (null === $outcome || Outcome::Error === $outcome || null === $decision) {
+        $reason = EscalationReason::tryFrom(self::string($row, 'escalationReason'));
+        // A suspicious escalation has no provisional decision (older reports recorded "rejected").
+        if (EscalationReason::GuardrailSuspicious === $reason) {
+            $decision = null;
+        } elseif (null === $decision) {
+            return null;
+        }
+        if (null === $outcome || Outcome::Error === $outcome) {
             return null;
         }
 
@@ -40,9 +47,10 @@ final class ReportedOutcome
         $borderline = self::findings($stages, $row['borderlineRules'] ?? []);
 
         if (Outcome::Escalated === $outcome) {
-            $reason = EscalationReason::tryFrom(self::string($row, 'escalationReason'));
-
             return null === $reason ? null : new ReportedEscalation($decision, $reason, $violations, $borderline, $trace);
+        }
+        if (null === $decision) {
+            return null;
         }
 
         // An evaluation run never resumes after a human, so a borderline rule stays not reviewed.

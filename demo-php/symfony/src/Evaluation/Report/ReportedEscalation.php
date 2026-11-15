@@ -22,7 +22,7 @@ final readonly class ReportedEscalation
      * @param list<TraceEntry>                                              $trace
      */
     public function __construct(
-        public Decision $provisionalDecision,
+        public ?Decision $provisionalDecision,
         public EscalationReason $reason,
         public array $violations,
         public array $borderline,

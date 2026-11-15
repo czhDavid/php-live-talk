@@ -6,10 +6,11 @@ namespace App\Evaluation\Report;
 
 use App\Evaluation\Outcome;
 use App\Moderation\Decision;
+use App\Moderation\EscalationReason;
 
 /**
  * How a report row disagrees with the human verdict. An escalated row counts with its provisional
- * decision, as in the metrics.
+ * decision, as in the metrics; a suspicious escalation has none, so it never disagrees.
  */
 enum Disagreement: string
 {
@@ -23,7 +24,7 @@ enum Disagreement: string
      */
     public static function of(array $row): ?self
     {
-        if (Outcome::Error->value === ($row['outcome'] ?? null)) {
+        if (Outcome::Error->value === ($row['outcome'] ?? null) || EscalationReason::GuardrailSuspicious->value === ($row['escalationReason'] ?? null)) {
             return null;
         }
 

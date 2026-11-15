@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Evaluation;
 
+use App\Moderation\EscalationReason;
+
 /**
  * Two run reports side by side: the examples whose outcome changed (for example after a prompt
  * change) and the deltas of the headline metrics, cost and latency. It reads `report.json` as
@@ -103,7 +105,7 @@ final readonly class RunComparison
     {
         $outcome = self::string($row, 'outcome');
 
-        return Outcome::Escalated->value === $outcome ? \sprintf('escalated (%s)', self::string($row, 'pipelineDecision')) : $outcome;
+        return Outcome::Escalated->value === $outcome ? \sprintf('escalated (%s)', self::provisional($row) ?? 'no provisional decision') : $outcome;
     }
 
     /**
@@ -111,9 +113,21 @@ final readonly class RunComparison
      */
     private static function agrees(array $row): bool
     {
-        $decision = $row['pipelineDecision'] ?? null;
+        $decision = self::provisional($row);
 
         return null !== $decision && $decision === ($row['humanVerdict'] ?? null);
+    }
+
+    /**
+     * The row's pipeline decision; none for a suspicious escalation (older reports recorded "rejected").
+     *
+     * @param array<mixed> $row
+     */
+    private static function provisional(array $row): ?string
+    {
+        $decision = self::string($row, 'pipelineDecision');
+
+        return '' === $decision || EscalationReason::GuardrailSuspicious->value === ($row['escalationReason'] ?? null) ? null : $decision;
     }
 
     /**

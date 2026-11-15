@@ -22,7 +22,7 @@ final class CorrectionCandidates
     {
         $candidates = [];
         foreach ($rows as $row) {
-            if (null === $row->pipelineDecision || $row->agrees() || $row->labelCorrected || !LengthBucket::isShort($row->text)) {
+            if (!$row->hasAgentDecision() || null === $row->pipelineDecision || $row->agrees() || $row->labelCorrected || !LengthBucket::isShort($row->text)) {
                 continue;
             }
             $candidates[] = [

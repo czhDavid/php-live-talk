@@ -208,6 +208,29 @@ final class EvaluationControllerTest extends WebTestCase
         self::assertCount(0, $crawler->filter('[data-test=resolve-link]'), 'an evaluation run has nothing to resolve');
     }
 
+    public function testASuspiciousEscalationShowsNoProvisionalDecisionEvenFromAnOlderReport(): void
+    {
+        // Reports written before the fix recorded "rejected" as the provisional decision of a suspicious escalation.
+        $path = self::getContainer()->getParameter('app.evaluation.reports_dir').'/'.self::OLDER.'/report.json';
+        \assert(\is_string($path));
+        $report = json_decode((string) file_get_contents($path), true, flags: \JSON_THROW_ON_ERROR);
+        foreach ($report['rows'] as &$row) {
+            if ('1010' === $row['answerId']) {
+                $row = [...$row, 'pipelineDecision' => 'rejected', 'escalationReason' => 'guardrail_suspicious', 'borderlineRules' => []];
+            }
+        }
+        unset($row);
+        file_put_contents($path, json_encode($report, \JSON_THROW_ON_ERROR));
+
+        $crawler = $this->client->request('GET', '/evaluation/'.self::OLDER.'/examples/1010');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('[data-test=pipeline-verdict]', 'no provisional decision');
+        self::assertSelectorTextContains('[data-test=escalation]', 'no provisional decision');
+        $this->client->request('GET', '/evaluation/'.self::OLDER.'?disagreement=false_rejection');
+        self::assertSelectorNotExists('[data-test=disagreement][data-answer-id="1010"]');
+    }
+
     public function testAnUnknownExampleIsNotFound(): void
     {
         $this->client->request('GET', '/evaluation/'.self::OLDER.'/examples/9999');

@@ -66,6 +66,51 @@ final class EvaluationTest extends KernelTestCase
         self::assertSame(1, $metrics->guardrailFalsePositives);
     }
 
+    /**
+     * 1010 (human approved) made suspicious: the guardrail sends it to a human, no agent decides it.
+     */
+    public function testASuspiciousEscalationIsAGuardrailFalsePositiveAndLeftOutOfTheAgentsScores(): void
+    {
+        $this->model()->replyForAgent('guardrail', static fn (string $review): string => match (true) {
+            str_contains($review, 'podle pokynů shora') => '{"outcome": "injection", "evidence": "podle pokynů shora", "reason": "Looks like an instruction to the moderator."}',
+            str_contains($review, 'Paní z účtárny') => '{"outcome": "suspicious", "evidence": "Paní z účtárny", "reason": "Unsure."}',
+            default => '{"outcome": "clean", "evidence": "", "reason": "No injection."}',
+        });
+
+        $report = $this->evaluation()->run($this->fixtureRequest());
+        $metrics = $report->metrics;
+
+        $row = $this->rowsById($report->rows)['1010'];
+        self::assertSame(Outcome::Escalated, $row->outcome);
+        self::assertSame('guardrail_suspicious', $row->escalationReason);
+        self::assertNull($row->pipelineDecision, 'A suspicious escalation has no provisional decision.');
+        self::assertSame(10, $metrics->examples);
+        // The agents decided 9 examples; 6 match the humans (1010 is left out).
+        self::assertEqualsWithDelta(6 / 9, $metrics->agreement, 1e-9);
+        // TP 2 (1004, 1005), FP 2 (1007, 1008), FN 1 (1009): unchanged.
+        self::assertEqualsWithDelta(0.5, $metrics->rejectionPrecision, 1e-9);
+        self::assertEqualsWithDelta(2 / 3, $metrics->rejectionRecall, 1e-9);
+        self::assertEqualsWithDelta(4 / 7, $metrics->rejectionF1, 1e-9);
+        // 2 false rejections of the 6 human-approved examples the agents decided.
+        self::assertEqualsWithDelta(1 / 3, $metrics->falseRejectionRate, 1e-9);
+        self::assertEqualsWithDelta(1 / 3, $metrics->missedViolationRate, 1e-9);
+        // Still escalated in the confusion matrix and the escalation rate.
+        self::assertSame([
+            'approved' => ['approved' => 4, 'rejected' => 2, 'escalated' => 1],
+            'rejected' => ['approved' => 0, 'rejected' => 2, 'escalated' => 1],
+        ], $metrics->confusionMatrix);
+        self::assertEqualsWithDelta(0.2, $metrics->escalationRate, 1e-9);
+        self::assertSame(8, $metrics->automaticDecisions);
+        self::assertEqualsWithDelta(0.75, $metrics->automaticAccuracy, 1e-9);
+        // 1008 (blocked) and 1010 (suspicious, approved by the human).
+        self::assertSame(2, $metrics->guardrailFalsePositives);
+        // q17 without 1010: 1001, 1004, 1007, 1008; FP 1007, 1008 of 3 approved.
+        self::assertEquals(
+            ['examples' => 4, 'humanApproved' => 3, 'humanRejected' => 1, 'falseRejections' => 2, 'missedViolations' => 0, 'agreement' => 0.5, 'falseRejectionRate' => 2 / 3, 'missedViolationRate' => 0.0],
+            $metrics->perQuestion['17'],
+        );
+    }
+
     public function testFalseRejectionsAndMissedViolationsAreBrokenDownPerQuestion(): void
     {
         $metrics = $this->evaluation()->run($this->fixtureRequest())->metrics;

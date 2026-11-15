@@ -133,7 +133,7 @@ final readonly class EvaluateCommand
 
         $io->title('Evaluation (fills a Symfony AI gap: no evaluation runner in Symfony AI)');
         $io->horizontalTable(
-            ['Run id', 'Mode', 'Report', 'Sample', 'Examples', 'Errors', 'Duplicates dropped', 'Corrections applied', 'Agreement', 'Rejection precision', 'Rejection recall', 'Rejection F1', 'False-rejection rate', 'Missed-violation rate', 'Escalation rate', 'Automatic accuracy', 'Guardrail false positives', 'Tokens in / out', 'Estimated cost', 'Latency p50 / p95'],
+            ['Run id', 'Mode', 'Report', 'Sample', 'Examples', 'Errors', 'Duplicates dropped', 'Corrections applied', 'Agreement', 'Rejection precision', 'Rejection recall', 'Rejection F1', 'False-rejection rate', 'Missed-violation rate', 'Escalation rate', 'Automatic accuracy', 'Guardrail false positives (blocked or suspicious)', 'Tokens in / out', 'Estimated cost', 'Latency p50 / p95'],
             [[
                 $report->runId,
                 self::mode($config),

@@ -8,7 +8,9 @@
         <dt>pipeline</dt>
         <dd data-test="pipeline-verdict">
             {%- if row.outcome == 'escalated' -%}
-                <span class="badge tone-warn">escalated</span> <span class="muted">provisional</span> <span class="badge tone-{{ (row.pipelineDecision ?? '')|decision_tone }}">{{ row.pipelineDecision ?? '?' }}</span>
+                <span class="badge tone-warn">escalated</span>
+                {%- if (row.escalationReason ?? null) == enum('App\\Moderation\\EscalationReason').GuardrailSuspicious.value %} <span class="muted">no provisional decision</span>
+                {%- else %} <span class="muted">provisional</span> <span class="badge tone-{{ (row.pipelineDecision ?? '')|decision_tone }}">{{ row.pipelineDecision ?? '?' }}</span>{% endif -%}
             {%- elseif row.outcome == 'error' -%}
                 <span class="badge tone-neutral">error</span>
             {%- else -%}

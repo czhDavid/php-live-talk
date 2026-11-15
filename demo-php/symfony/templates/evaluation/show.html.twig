@@ -31,7 +31,7 @@
     {% else %}
         <section class="stack" aria-labelledby="headline-heading">
             <h2 id="headline-heading">Headline metrics</h2>
-            <p class="muted">Against the (corrected) human verdicts. {{ metrics.examples ?? '?' }} examples scored{% if metrics.errors ?? 0 %}, {{ metrics.errors }} left out after a moderation error{% endif %}. An escalated example counts with its provisional decision; automatic accuracy scores the {{ metrics.automaticDecisions ?? '?' }} automatic decisions alone. Rejection is the positive class.</p>
+            <p class="muted">Against the (corrected) human verdicts. {{ metrics.examples ?? '?' }} examples scored{% if metrics.errors ?? 0 %}, {{ metrics.errors }} left out after a moderation error{% endif %}. An escalated example counts with its provisional decision; a suspicious escalation (the guardrail was unsure, no policy agent saw it) has none, so it is left out of agreement and the rejection scores and counts as a guardrail false positive when the human approved it. Automatic accuracy scores the {{ metrics.automaticDecisions ?? '?' }} automatic decisions alone. Rejection is the positive class.</p>
             <dl class="metric-grid" data-test="headline">
                 {% for key, label in {
                     agreement: 'Agreement',

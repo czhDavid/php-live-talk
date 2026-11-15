@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Evaluation;
 
 use App\Moderation\Decision;
+use App\Moderation\EscalationReason;
 use Symfony\Component\Serializer\Attribute\Ignore;
 
 /**
@@ -14,7 +15,8 @@ final readonly class EvaluationRow
 {
     /**
      * @param list<string>               $labelRules       rules named by a label correction
-     * @param ?Decision                  $pipelineDecision the verdict, or the provisional decision of an escalation; null on error
+     * @param ?Decision                  $pipelineDecision the verdict, or the provisional decision of an escalation; null on error and
+     *                                                     for a suspicious escalation (the guardrail was unsure, so no agent decided)
      * @param ?string                    $decidedBy        who decided an automatic outcome (guardrail, empty_review_shortcut, agents)
      * @param ?string                    $escalationReason why an escalated example went to human review
      * @param list<string>               $violatedRules    rules the agents found violated, in rule order
@@ -50,7 +52,24 @@ final readonly class EvaluationRow
     #[Ignore]
     public function agrees(): bool
     {
-        return null !== $this->pipelineDecision && $this->pipelineDecision === $this->humanVerdict;
+        return $this->hasAgentDecision() && $this->pipelineDecision === $this->humanVerdict;
+    }
+
+    /**
+     * Whether the pipeline decided (automatically, or provisionally before escalating). Not after an
+     * error, and not for a suspicious escalation: no agent saw that review. Rows written before
+     * suspicious escalations lost their provisional decision still carry one; it is ignored here.
+     */
+    #[Ignore]
+    public function hasAgentDecision(): bool
+    {
+        return null !== $this->pipelineDecision && !$this->isSuspiciousEscalation();
+    }
+
+    #[Ignore]
+    public function isSuspiciousEscalation(): bool
+    {
+        return Outcome::Escalated === $this->outcome && EscalationReason::GuardrailSuspicious->value === $this->escalationReason;
     }
 
     #[Ignore]
