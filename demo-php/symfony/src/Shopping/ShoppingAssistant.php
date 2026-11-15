@@ -8,8 +8,11 @@ use App\Shopping\Customer\CurrentCustomer;
 use App\Shopping\Customer\CustomerMemoryProvider;
 use App\Shopping\Customer\CustomerRepository;
 use App\Shopping\Customer\UnknownCustomerException;
+use AsyncAws\Core\Exception\Exception as AwsException;
 use Symfony\AI\Agent\AgentInterface;
+use Symfony\AI\Agent\Exception\ExceptionInterface as AgentException;
 use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
+use Symfony\AI\Platform\Exception\ExceptionInterface as PlatformException;
 use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
@@ -69,7 +72,10 @@ final readonly class ShoppingAssistant
             // asText() picks the text part of a multi-part (thinking + text) reply.
             $reply = $execution->asText();
             $messages = $execution->getMessages();
-        } catch (\Throwable $e) {
+        } catch (PlatformException|AgentException|AwsException $e) {
+            // Symfony AI's own exceptions, plus async-aws ones, which the Bedrock bridge passes through
+            // unwrapped (HTTP and credential errors). Anything else is an application bug and is not
+            // reported as a model failure.
             throw ShoppingAssistantException::fromAgentFailure($e);
         }
 

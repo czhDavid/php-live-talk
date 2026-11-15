@@ -10,6 +10,7 @@ use App\Shopping\Customer\UnknownCustomerException;
 use App\Shopping\ShoppingAssistant;
 use App\Shopping\ShoppingAssistantException;
 use App\Tests\Support\ScriptedModel;
+use Symfony\AI\Platform\Exception\ServerException;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\ToolCallMessage;
 use Symfony\AI\Platform\Result\MultiPartResult;
@@ -249,12 +250,26 @@ final class ShoppingAssistantTest extends KernelTestCase
 
     public function testAPlatformFailureIsWrappedInTheDomainException(): void
     {
-        $this->model()->replyForAgent('shopping_assistant', static fn (): never => throw new \RuntimeException('Bedrock is down.'));
+        $this->model()->replyForAgent('shopping_assistant', static fn (): never => throw new ServerException(503, 'Bedrock is down.'));
 
         $this->expectException(ShoppingAssistantException::class);
         $this->expectExceptionMessage('Bedrock is down.');
 
         $this->chat('Pick me a t-shirt');
+    }
+
+    public function testAnApplicationBugIsNotReportedAsAModelFailure(): void
+    {
+        $this->model()->replyForAgent('shopping_assistant', static fn (): never => throw new \LogicException('A bug in the app.'));
+
+        try {
+            $this->chat('Pick me a t-shirt');
+            self::fail('Expected the LogicException.');
+        } catch (\Throwable $e) {
+            self::assertNotInstanceOf(ShoppingAssistantException::class, $e);
+            self::assertInstanceOf(\LogicException::class, $e);
+            self::assertSame('A bug in the app.', $e->getMessage());
+        }
     }
 
     public function testASecondTurnWithTheSameConversationIdSendsTheEarlierExchangeToTheModel(): void

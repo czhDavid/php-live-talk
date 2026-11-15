@@ -11,7 +11,7 @@ final class ShoppingAssistantException extends \RuntimeException
 {
     public static function fromAgentFailure(\Throwable $e): self
     {
-        return $e instanceof self ? $e : new self(\sprintf('The shopping assistant failed: %s', $e->getMessage()), previous: $e);
+        return new self(\sprintf('The shopping assistant failed: %s', $e->getMessage()), previous: $e);
     }
 
     public static function unknownConversation(string $conversationId): self

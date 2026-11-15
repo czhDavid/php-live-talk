@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
+use Symfony\AI\Platform\Exception\ServerException;
 use App\Tests\Support\ScriptedModel;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Result\ToolCall;
@@ -41,7 +42,7 @@ final class ShopChatCommandTest extends KernelTestCase
     public function testItFailsWithTheErrorWhenTheAssistantFails(): void
     {
         $tester = $this->commandTester();
-        self::getContainer()->get(ScriptedModel::class)->replyForAgent('shopping_assistant', static fn (): never => throw new \RuntimeException('Bedrock is down.'));
+        self::getContainer()->get(ScriptedModel::class)->replyForAgent('shopping_assistant', static fn (): never => throw new ServerException(errorMessage: 'Bedrock is down.'));
 
         $tester->execute(['customer' => 'maya', 'message' => 'Pick me a t-shirt']);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use Symfony\AI\Platform\Exception\ServerException;
 use App\Tests\Support\ScriptedModel;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Result\ToolCall;
@@ -161,7 +162,7 @@ final class ShopControllerTest extends WebTestCase
     public function testAPlatformFailureShowsAnErrorWithA502(): void
     {
         $client = $this->client();
-        $this->model()->replyForAgent('shopping_assistant', static fn (): never => throw new \RuntimeException('Bedrock is unavailable.'));
+        $this->model()->replyForAgent('shopping_assistant', static fn (): never => throw new ServerException(503, 'Bedrock is unavailable.'));
 
         $this->send($client, 'maya', 'Pick me a new t-shirt');
 
