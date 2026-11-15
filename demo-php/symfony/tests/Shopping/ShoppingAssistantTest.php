@@ -22,6 +22,40 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class ShoppingAssistantTest extends KernelTestCase
 {
+    public function testAPickMeATurnCallsPurchaseHistorySearchCatalogAndCheckStockInOrderWithResultsFromTheStore(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('purchase_history', []),
+            self::toolCall('search_catalog', ['cut' => 'v_neck', 'color' => 'black']),
+            self::toolCall('check_stock', ['cut' => 'v_neck', 'color' => 'black', 'size' => 'M']),
+            'You sent back the crew neck as too tight, so: the black v-neck in M for €24.90.',
+        );
+
+        $turn = $this->chat('Pick me a new t-shirt', customerId: 'maya');
+
+        self::assertSame('You sent back the crew neck as too tight, so: the black v-neck in M for €24.90.', $turn->reply);
+        self::assertSame(['purchase_history', 'search_catalog', 'check_stock'], array_map(static fn ($call): string => $call->name, $turn->toolCalls));
+        [$history, $search, $stock] = $turn->toolCalls;
+        foreach ($turn->toolCalls as $call) {
+            self::assertNull($call->error, $call->name.' succeeded');
+        }
+
+        self::assertContains(
+            ['date' => '2025-06-02', 'cut' => 'classic_crew', 'color' => 'white', 'size' => 'M', 'price' => '€19.90', 'kept' => false, 'return_reason' => 'Too tight across the chest and shoulders.'],
+            self::decode($history->result),
+        );
+        self::assertSame([
+            ['cut' => 'v_neck', 'color' => 'black', 'size' => 'XS', 'price' => '€24.90'],
+            ['cut' => 'v_neck', 'color' => 'black', 'size' => 'S', 'price' => '€24.90'],
+            ['cut' => 'v_neck', 'color' => 'black', 'size' => 'M', 'price' => '€24.90'],
+            ['cut' => 'v_neck', 'color' => 'black', 'size' => 'L', 'price' => '€24.90'],
+            ['cut' => 'v_neck', 'color' => 'black', 'size' => 'XL', 'price' => '€24.90'],
+            ['cut' => 'v_neck', 'color' => 'black', 'size' => 'XXL', 'price' => '€24.90'],
+        ], self::decode($search->result));
+        self::assertSame(['cut' => 'v_neck', 'color' => 'black', 'size' => 'M', 'in_stock' => true, 'quantity_left' => 12], self::decode($stock->result));
+    }
+
     public function testTheAgentSearchesTheCatalogChecksStockAndTheTurnCarriesBothToolCalls(): void
     {
         $this->model()->replyInSequenceForAgent(
