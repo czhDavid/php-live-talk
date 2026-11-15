@@ -48,8 +48,9 @@ final class ReviewModeratorTest extends KernelTestCase
 
         $verdict = $this->moderator()->moderate('Nechápu, proč má pořád tak vysoký plat 45 000 Kč!');
 
-        self::assertCount(1, $verdict->trace);
-        $entry = $verdict->trace[0];
+        $ruleEntries = array_values(array_filter($verdict->trace, static fn ($entry): bool => 'rule_7' === $entry->stage));
+        self::assertCount(1, $ruleEntries);
+        $entry = $ruleEntries[0];
         self::assertSame('rule_7', $entry->stage);
         self::assertSame('Nechápu, proč má pořád tak vysoký plat 45 000 Kč!', $entry->inputSummary);
         self::assertEquals(new RuleFinding('rule_7', RuleOutcome::Violated, '45 000 Kč', 'Concrete salary figure.'), $entry->output);
@@ -102,7 +103,7 @@ final class ReviewModeratorTest extends KernelTestCase
         $this->moderator()->moderate('Výplata vždy včas.');
     }
 
-    public function testRuleAgentsCallTheModelWithThinkingDisabled(): void
+    public function testEveryAgentCallsTheModelWithThinkingDisabled(): void
     {
         $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "clear", "evidence": "", "reason": "No salary figure."}');
 
@@ -110,12 +111,14 @@ final class ReviewModeratorTest extends KernelTestCase
 
         $platform = self::getContainer()->get('ai.platform.bedrock.default');
         self::assertInstanceOf(TraceablePlatform::class, $platform);
-        self::assertCount(1, $platform->getCalls());
-        $model = $platform->getCalls()[0]['model'];
-        self::assertIsString($model);
-        parse_str((string) parse_url($model, \PHP_URL_QUERY), $options);
-        self::assertSame(['type' => 'disabled'], $options['thinking'] ?? null);
-        self::assertArrayHasKey('max_tokens', $options);
+        self::assertCount(\count($this->model()->calledAgents()), $platform->getCalls());
+        foreach ($platform->getCalls() as $call) {
+            $model = $call['model'];
+            self::assertIsString($model);
+            parse_str((string) parse_url($model, \PHP_URL_QUERY), $options);
+            self::assertSame(['type' => 'disabled'], $options['thinking'] ?? null);
+            self::assertArrayHasKey('max_tokens', $options);
+        }
     }
 
     private function model(): ScriptedModel

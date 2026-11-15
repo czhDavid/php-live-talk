@@ -20,4 +20,14 @@ final readonly class TraceEntry
         public ?TokenUsageInterface $tokenUsage,
     ) {
     }
+
+    /**
+     * One-line, length-capped view of a review for the trace.
+     */
+    public static function summarize(string $review): string
+    {
+        $review = trim((string) preg_replace('/\s+/u', ' ', $review));
+
+        return mb_strlen($review) > 80 ? mb_substr($review, 0, 79).'…' : $review;
+    }
 }

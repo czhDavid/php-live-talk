@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Guardrail\Guardrail;
+use App\Moderation\Guardrail\GuardrailOutcome;
 use Symfony\AI\Agent\AgentInterface;
 use Symfony\AI\Platform\Exception\ValidationException;
 use Symfony\AI\Platform\Message\Message;
@@ -29,6 +31,8 @@ final readonly class ReviewModerator
     public function __construct(
         #[AutowireLocator('ai.agent', indexAttribute: 'name')]
         private ServiceLocator $agents,
+        private Guardrail $guardrail,
+        private EmptyReviewShortcut $emptyReviewShortcut,
     ) {
     }
 
@@ -38,6 +42,12 @@ final readonly class ReviewModerator
     public function moderate(string $review): Verdict
     {
         $trace = [];
+
+        $early = $this->runGuardrailAndShortcut($review, $trace);
+        if (null !== $early) {
+            return $early;
+        }
+
         $violations = [];
         $borderline = [];
 
@@ -60,6 +70,37 @@ final readonly class ReviewModerator
             DecidedBy::Agents,
             $trace,
         );
+    }
+
+    /**
+     * Stages before the rule checks: pattern check, empty-review shortcut, guardrail agent.
+     * The shortcut runs before the guardrail agent because it only matches a review that is
+     * entirely a "no opinion" phrase, which can't carry an injection; that saves a model call.
+     *
+     * @param list<TraceEntry> $trace
+     *
+     * @return Verdict|null a verdict when the review stops here
+     */
+    private function runGuardrailAndShortcut(string $review, array &$trace): ?Verdict
+    {
+        $trace[] = $entry = $this->guardrail->checkPatterns($review);
+        if (GuardrailOutcome::Injection->value === $entry->decision) {
+            return new Verdict(Decision::Rejected, [], [], DecidedBy::Guardrail, $trace);
+        }
+
+        $trace[] = $entry = $this->emptyReviewShortcut->check($review);
+        if (EmptyReviewShortcut::EMPTY === $entry->decision) {
+            return new Verdict(Decision::Approved, [], [], DecidedBy::EmptyReviewShortcut, $trace);
+        }
+
+        // On "suspicious" the pipeline continues for now, with the finding in the trace;
+        // ticket 05 routes it to human review.
+        $trace[] = $entry = $this->guardrail->checkWithAgent($review);
+        if (GuardrailOutcome::Injection->value === $entry->decision) {
+            return new Verdict(Decision::Rejected, [], [], DecidedBy::Guardrail, $trace);
+        }
+
+        return null;
     }
 
     /**
@@ -106,7 +147,7 @@ final readonly class ReviewModerator
 
         return [$finding, new TraceEntry(
             stage: $ruleId,
-            inputSummary: self::summarize($review),
+            inputSummary: TraceEntry::summarize($review),
             output: $finding,
             decision: $finding->outcome->value,
             durationMs: (hrtime(true) - $start) / 1e6,
@@ -127,12 +168,5 @@ final readonly class ReviewModerator
         }
 
         return implode('; ', $messages);
-    }
-
-    private static function summarize(string $review): string
-    {
-        $review = trim((string) preg_replace('/\s+/u', ' ', $review));
-
-        return mb_strlen($review) > 80 ? mb_substr($review, 0, 79).'…' : $review;
     }
 }

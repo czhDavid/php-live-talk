@@ -19,6 +19,19 @@ ai:
 
     # see https://symfony.com/doc/current/ai/bundles/ai-bundle.html
     agent:
+        # Injection guardrail (fills a Symfony AI gap: there is no guardrail feature). Its prompt
+        # covers injection detection only, with no policy text. Not named rule_*, so the pipeline
+        # never runs it as a rule.
+        guardrail:
+            platform: ai.platform.bedrock.default
+            model:
+                name: claude-haiku-5-5
+                options:
+                    max_tokens: 1024
+                    thinking: { type: disabled }
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/guardrail.md'
+
         # One agent per policy rule. Each prompt file holds the shared framing, the rule text
         # and that rule's examples. Structured-output agents run with thinking disabled: with
         # thinking on, the reply is a MultiPartResult and Symfony AI's ValidatorResultConverter
