@@ -104,7 +104,7 @@ final class EvaluationControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         $cost = $crawler->filter('[data-test=cost]')->text();
-        self::assertStringContainsString('estimatedUsd', $cost);
+        self::assertStringContainsString('estimatedCostUsd', $cost);
         self::assertStringContainsString('0.0425', $cost);
         self::assertStringContainsString('p95Ms', $cost);
         self::assertStringContainsString('2410', $cost);

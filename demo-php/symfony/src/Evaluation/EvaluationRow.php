@@ -20,6 +20,7 @@ final readonly class EvaluationRow
      * @param list<string>               $violatedRules    rules the agents found violated, in rule order
      * @param list<string>               $borderlineRules  rules the agents found borderline
      * @param list<array<string, mixed>> $trace            stage, decision, duration, tokens, model and output of each stage
+     * @param ?float                     $costUsd          estimated cost of this review from the configured prices; null when a model has no price
      */
     public function __construct(
         public string $answerId,
@@ -42,6 +43,7 @@ final readonly class EvaluationRow
         public float $durationMs,
         public array $trace,
         public ?string $error = null,
+        public ?float $costUsd = null,
     ) {
     }
 

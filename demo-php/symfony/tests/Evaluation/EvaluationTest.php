@@ -186,6 +186,24 @@ final class EvaluationTest extends KernelTestCase
         self::assertCount(10, $saved['rows']);
     }
 
+    public function testTheReportAddsTokenUsageCostAndLatency(): void
+    {
+        $report = $this->evaluation()->run($this->fixtureRequest(limit: 2));
+
+        $saved = json_decode((string) file_get_contents($report->directory.'/report.json'), true, flags: \JSON_THROW_ON_ERROR);
+        // Two clean reviews: guardrail, 11 rule agents and the final pass, 120 in / 30 out each (ScriptedModel).
+        self::assertSame(2 * 13 * 120, $saved['cost']['promptTokens']);
+        self::assertSame(2 * 13 * 30, $saved['cost']['completionTokens']);
+        // The scripted model reports no model id, so nothing can be priced.
+        self::assertSame(['unknown'], $saved['cost']['unpricedModels']);
+        self::assertSame(2, $saved['latency']['examples']);
+        self::assertIsFloat($saved['latency']['p50Ms']);
+        self::assertIsFloat($saved['latency']['p95Ms']);
+        self::assertArrayHasKey('costUsd', $saved['rows'][0]);
+        self::assertSame('live', $saved['config']['mode']);
+        self::assertArrayHasKey('claude-haiku-5-5', $saved['config']['prices']);
+    }
+
     public function testLimitTakesTheFirstExamplesAndASeededSampleIsReproducible(): void
     {
         $limited = $this->evaluation()->run($this->fixtureRequest(limit: 3));

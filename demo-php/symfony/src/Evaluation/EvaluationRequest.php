@@ -12,11 +12,12 @@ namespace App\Evaluation;
 final readonly class EvaluationRequest
 {
     /**
-     * @param ?string $correctionsPath label corrections applied on load; null for none
-     * @param ?int    $limit           only the first N examples
-     * @param ?int    $sample          a random sample of N examples
-     * @param ?int    $seed            the sample's seed; a random one is picked and recorded when null
-     * @param bool    $stratify        draw the sample per human verdict, in the dataset's proportions
+     * @param ?string        $correctionsPath label corrections applied on load; null for none
+     * @param ?int           $limit           only the first N examples
+     * @param ?int           $sample          a random sample of N examples
+     * @param ?int           $seed            the sample's seed; a random one is picked and recorded when null
+     * @param bool           $stratify        draw the sample per human verdict, in the dataset's proportions
+     * @param EvaluationMode $mode            live or record; a replay starts from a recorded run (Evaluation::replay())
      */
     public function __construct(
         public string $datasetPath,
@@ -25,6 +26,7 @@ final readonly class EvaluationRequest
         public ?int $sample = null,
         public ?int $seed = null,
         public bool $stratify = false,
+        public EvaluationMode $mode = EvaluationMode::Live,
     ) {
     }
 }

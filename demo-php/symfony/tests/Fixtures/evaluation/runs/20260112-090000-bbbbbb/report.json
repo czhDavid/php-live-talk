@@ -148,16 +148,27 @@
     "falseRejectionRate": 0.0,
     "missedViolationRate": null
    }
-  },
-  "cost": {
-   "promptTokens": 15600,
-   "completionTokens": 3900,
-   "estimatedUsd": 0.0425
-  },
-  "latency": {
-   "p50Ms": 1180.5,
-   "p95Ms": 2410.0
   }
+ },
+ "cost": {
+  "currency": "USD",
+  "promptTokens": 15600,
+  "completionTokens": 3900,
+  "totalTokens": 19500,
+  "estimatedCostUsd": 0.0425,
+  "costPerExampleUsd": 0.00425,
+  "perModel": {
+   "eu.anthropic.claude-haiku-5-5": {"calls": 120, "promptTokens": 14400, "completionTokens": 3600, "costUsd": 0.003564},
+   "eu.anthropic.claude-sonnet-5-5": {"calls": 10, "promptTokens": 1200, "completionTokens": 300, "costUsd": 0.00594}
+  },
+  "unpricedModels": []
+ },
+ "latency": {
+  "examples": 10,
+  "p50Ms": 1180.5,
+  "p95Ms": 2410.0,
+  "meanMs": 1302.2,
+  "maxMs": 2410.0
  },
  "correctionCandidates": [
   {

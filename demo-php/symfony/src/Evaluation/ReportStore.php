@@ -84,10 +84,33 @@ final readonly class ReportStore
     public function writeReport(EvaluationReport $report): void
     {
         $this->filesystem->dumpFile($report->directory.'/'.self::REPORT, $this->serializer->serialize(
-            ['config' => $report->config, 'models' => $report->models, 'metrics' => $report->metrics, 'correctionCandidates' => $report->correctionCandidates, 'rows' => $report->rows],
+            ['config' => $report->config, 'models' => $report->models, 'metrics' => $report->metrics, 'correctionCandidates' => $report->correctionCandidates, 'cost' => $report->cost, 'latency' => $report->latency, 'rows' => $report->rows],
             'json',
             [JsonEncode::OPTIONS => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION, AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
         ));
+    }
+
+    /**
+     * A finished run's report.json, decoded, by run id, run directory or path to the file.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws EvaluationException when there is no such report
+     */
+    public function report(string $runIdOrPath): array
+    {
+        $path = match (true) {
+            is_file($runIdOrPath) => $runIdOrPath,
+            is_dir($runIdOrPath) => $runIdOrPath.'/'.self::REPORT,
+            1 === preg_match('/^[\w-]+$/', $runIdOrPath) => $this->directory($runIdOrPath).'/'.self::REPORT,
+            default => $runIdOrPath,
+        };
+        if (!is_file($path)) {
+            throw new EvaluationException(\sprintf('No evaluation report for "%s" (looked for %s). Pass a run id from %s, a run directory or a report.json.', $runIdOrPath, $path, $this->reportsDir));
+        }
+
+        /** @var array<string, mixed> */
+        return json_decode($this->filesystem->readFile($path), true, flags: \JSON_THROW_ON_ERROR);
     }
 
     public function directory(string $runId): string

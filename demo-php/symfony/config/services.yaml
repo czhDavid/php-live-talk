@@ -10,6 +10,15 @@ parameters:
     # Evaluation run reports (config snapshot, rows.jsonl, report.json); var/ is git-ignored.
     app.evaluation.reports_dir: '%kernel.project_dir%/var/eval/runs'
 
+    # Token prices for the evaluation's cost estimate, in USD per million tokens. A key matches every
+    # model id the provider reports that contains it. Source: AWS Price List API, offer
+    # AmazonBedrockFoundationModels, region eu-west-1, publication date 2026-11-09, "Standard"
+    # (non-global) on-demand input/output rows, which apply to the eu.* geo inference profiles the
+    # Bedrock bridge uses in eu-west-1. Prompt caching isn't used, so cache prices are left out.
+    app.evaluation.model_prices:
+        claude-haiku-5-5: { input: 0.11, output: 0.55 }
+        claude-sonnet-5-5: { input: 2.20, output: 11.00 }
+
 services:
     # default configuration for services in *this* file
     _defaults:
@@ -23,6 +32,16 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    # The Bedrock platform's async-aws client (ai.yaml `bedrock_runtime_client`). Its HTTP client and
+    # credential provider are the evaluation's record/replay switch, which is live unless an
+    # evaluation run records or replays. A vendor class, so it can't carry attributes. Configuration
+    # [] keeps async-aws' defaults (region from AWS_REGION or the profile).
+    AsyncAws\BedrockRuntime\BedrockRuntimeClient:
+        arguments:
+            $configuration: []
+            $credentialProvider: '@App\Evaluation\Replay\RecordReplayTransport'
+            $httpClient: '@App\Evaluation\Replay\RecordReplayTransport'
 
 when@test:
     parameters:
@@ -46,3 +65,35 @@ when@test:
                 - '@event_dispatcher'
             tags:
                 - ai.platform: { name: bedrock.default }
+
+        # Record/replay tests use the real Symfony AI Bedrock platform over HTTP: the app's
+        # BedrockRuntimeClient and RecordReplayTransport, with FakeBedrock as the "live" endpoint.
+        # SwitchablePlatform keeps the mock platform as the default for every other test.
+        App\Tests\Support\FakeBedrock:
+            autowire: true
+            public: true
+        App\Evaluation\Replay\RecordReplayTransport:
+            arguments:
+                $httpClient: '@App\Tests\Support\FakeBedrock'
+        app.test.real_bedrock_platform:
+            class: Symfony\AI\Platform\Platform
+            factory: [Symfony\AI\Platform\Bridge\Bedrock\Factory, createPlatform]
+            arguments:
+                - '@AsyncAws\BedrockRuntime\BedrockRuntimeClient'
+                - !service
+                    class: Symfony\AI\Platform\ModelCatalog\InMemoryModelCatalog
+                    arguments:
+                        - claude-haiku-5-5: &claude_model
+                              class: Symfony\AI\Platform\Bridge\Anthropic\Claude
+                              capabilities:
+                                  - !php/enum Symfony\AI\Platform\Capability::INPUT_MESSAGES
+                                  - !php/enum Symfony\AI\Platform\Capability::OUTPUT_TEXT
+                                  - !php/enum Symfony\AI\Platform\Capability::OUTPUT_STRUCTURED
+                                  - !php/enum Symfony\AI\Platform\Capability::TOOL_CALLING
+                          claude-sonnet-5-5: *claude_model
+                - null
+                - '@event_dispatcher'
+        App\Tests\Support\SwitchablePlatform:
+            decorates: ai.platform.bedrock.default
+            arguments: ['@.inner', '@app.test.real_bedrock_platform']
+            public: true

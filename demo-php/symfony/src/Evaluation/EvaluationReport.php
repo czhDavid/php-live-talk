@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Evaluation;
 
+use App\Evaluation\Cost\RunCost;
+use App\Evaluation\Cost\RunLatency;
+
 final readonly class EvaluationReport
 {
     /**
@@ -21,6 +24,8 @@ final readonly class EvaluationReport
         public array $rows,
         public array $models = [],
         public array $correctionCandidates = [],
+        public ?RunCost $cost = null,
+        public ?RunLatency $latency = null,
     ) {
     }
 }

@@ -7,6 +7,7 @@ namespace App\Command;
 use App\Evaluation\Dataset\DatasetException;
 use App\Evaluation\Evaluation;
 use App\Evaluation\EvaluationException;
+use App\Evaluation\EvaluationMode;
 use App\Evaluation\EvaluationReport;
 use App\Evaluation\EvaluationRequest;
 use App\Evaluation\EvaluationRow;
@@ -54,7 +55,21 @@ final readonly class EvaluateCommand
         bool $stratify = false,
         #[Option(description: 'Resume an interrupted run by its id; the other options come from the run')]
         ?string $resume = null,
+        #[Option(description: 'Record the model responses (one cassette per answer under the run directory in var/) so the run can be replayed')]
+        bool $record = false,
+        #[Option(description: 'Re-score a recorded run by its id with no model calls; the examples come from that run')]
+        ?string $replay = null,
     ): int {
+        if (null !== $replay && (null !== $dataset || null !== $corrections || $noCorrections || null !== $limit || null !== $sample || null !== $seed || $stratify || null !== $resume || $record)) {
+            $io->error('--replay takes no other options: the dataset, corrections and examples come from the recorded run.');
+
+            return Command::INVALID;
+        }
+        if ($record && null !== $resume) {
+            $io->error('--resume continues a run in the mode it started with; drop --record.');
+
+            return Command::INVALID;
+        }
         if (null !== $seed && null === $sample) {
             $io->error('--seed only makes sense with --sample.');
 
@@ -78,16 +93,19 @@ final readonly class EvaluateCommand
         };
 
         try {
-            $report = null !== $resume
-                ? $this->evaluation->resume($resume, $onRow)
-                : $this->evaluation->run(new EvaluationRequest(
+            $report = match (true) {
+                null !== $replay => $this->evaluation->replay($replay, $onRow),
+                null !== $resume => $this->evaluation->resume($resume, $onRow),
+                default => $this->evaluation->run(new EvaluationRequest(
                     $dataset ?? $this->defaultDataset,
                     $noCorrections ? null : ($corrections ?? $this->defaultCorrections),
                     $limit,
                     $sample,
                     $seed,
                     $stratify,
-                ), $onRow);
+                    $record ? EvaluationMode::Record : EvaluationMode::Live,
+                ), $onRow),
+            };
         } catch (DatasetException|EvaluationException $e) {
             $io->newLine();
             $io->error($e->getMessage());
@@ -115,9 +133,10 @@ final readonly class EvaluateCommand
 
         $io->title('Evaluation (fills a Symfony AI gap: no evaluation runner in Symfony AI)');
         $io->horizontalTable(
-            ['Run id', 'Report', 'Sample', 'Examples', 'Errors', 'Duplicates dropped', 'Corrections applied', 'Agreement', 'Rejection precision', 'Rejection recall', 'Rejection F1', 'False-rejection rate', 'Missed-violation rate', 'Escalation rate', 'Automatic accuracy', 'Guardrail false positives', 'Tokens in / out'],
+            ['Run id', 'Mode', 'Report', 'Sample', 'Examples', 'Errors', 'Duplicates dropped', 'Corrections applied', 'Agreement', 'Rejection precision', 'Rejection recall', 'Rejection F1', 'False-rejection rate', 'Missed-violation rate', 'Escalation rate', 'Automatic accuracy', 'Guardrail false positives', 'Tokens in / out', 'Estimated cost', 'Latency p50 / p95'],
             [[
                 $report->runId,
+                self::mode($config),
                 $report->directory,
                 self::sample($config),
                 $m->examples,
@@ -134,6 +153,8 @@ final readonly class EvaluateCommand
                 \sprintf('%s of %d', self::percent($m->automaticAccuracy), $m->automaticDecisions),
                 $m->guardrailFalsePositives,
                 \sprintf('%d / %d', ...$tokens),
+                self::cost($report),
+                null === $report->latency?->p50Ms ? 'n/a' : \sprintf('%d ms / %d ms%s', $report->latency->p50Ms, $report->latency->p95Ms, 'replay' === ($config['mode'] ?? null) ? ' (replay, not the model)' : ''),
             ]],
         );
 
@@ -199,6 +220,30 @@ final readonly class EvaluateCommand
             : '';
 
         return \sprintf('%d (seed %s%s)', $sample, \is_int($selection['seed'] ?? null) ? $selection['seed'] : '?', $stratified);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private static function mode(array $config): string
+    {
+        $mode = \is_string($config['mode'] ?? null) ? $config['mode'] : 'live';
+
+        return 'replay' === $mode && \is_string($config['replayOf'] ?? null) ? 'replay of '.$config['replayOf'] : $mode;
+    }
+
+    private static function cost(EvaluationReport $report): string
+    {
+        $cost = $report->cost;
+        if (null === $cost) {
+            return 'n/a';
+        }
+        $text = \sprintf('$%.4f (%s per answer)', $cost->estimatedCostUsd, null === $cost->costPerExampleUsd ? 'n/a' : \sprintf('$%.4f', $cost->costPerExampleUsd));
+        if ([] !== $cost->unpricedModels) {
+            $text .= ', no price for '.implode(', ', $cost->unpricedModels);
+        }
+
+        return $text;
     }
 
     private static function percent(?float $ratio): string

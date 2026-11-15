@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
+use App\Tests\Support\FakeBedrock;
 use App\Tests\Support\ScriptedModel;
+use App\Tests\Support\SwitchablePlatform;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Command\Command;
@@ -84,6 +86,48 @@ final class EvaluateCommandTest extends KernelTestCase
         $resumed->assertCommandIsSuccessful();
         self::assertStringContainsString($match[1], $resumed->getDisplay());
         self::assertMatchesRegularExpression('/Examples[\s|]+2/', $resumed->getDisplay());
+    }
+
+    public function testItRecordsARunAndReplaysItWithoutModelCalls(): void
+    {
+        self::getContainer()->get(SwitchablePlatform::class)->useRealBedrock();
+        $recording = $this->command();
+        $recording->execute(['dataset' => self::FIXTURES.'/answers.csv', '--limit' => '2', '--record' => true]);
+        $recording->assertCommandIsSuccessful();
+        preg_match('/Run id[\s|]+(\S+)/', $recording->getDisplay(), $match);
+        $liveCalls = self::getContainer()->get(FakeBedrock::class)->requestCount();
+
+        $replay = $this->command();
+        $replay->execute(['--replay' => $match[1]]);
+
+        $replay->assertCommandIsSuccessful();
+        $display = $replay->getDisplay();
+        self::assertMatchesRegularExpression('/Mode[\s|]+replay of '.preg_quote($match[1], '/').'/', $display);
+        self::assertMatchesRegularExpression('/Examples[\s|]+2/', $display);
+        self::assertMatchesRegularExpression('/Estimated cost[\s|]+\$\d+\.\d{4}/', $display);
+        self::assertMatchesRegularExpression('/Latency p50 \/ p95[\s|]+\d+ ms \/ \d+ ms/', $display);
+        self::assertSame($liveCalls, self::getContainer()->get(FakeBedrock::class)->requestCount());
+    }
+
+    public function testReplayingAnUnrecordedRunFails(): void
+    {
+        $tester = $this->command();
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--limit' => '1']);
+        preg_match('/Run id[\s|]+(\S+)/', $tester->getDisplay(), $match);
+
+        $replay = $this->command();
+        $replay->execute(['--replay' => $match[1]]);
+
+        self::assertSame(Command::FAILURE, $replay->getStatusCode());
+        self::assertStringContainsString('was not recorded (mode: live)', $replay->getDisplay());
+    }
+
+    public function testReplayTakesNoOtherSelectionOptions(): void
+    {
+        $tester = $this->command();
+        $tester->execute(['--replay' => 'some-run', '--limit' => '2']);
+
+        self::assertSame(Command::INVALID, $tester->getStatusCode());
     }
 
     public function testAMalformedDatasetFailsWithItsRowNumber(): void

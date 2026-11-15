@@ -7,6 +7,9 @@ ai:
         # inference profile, e.g. eu-west-1 + claude-haiku-5-5 -> eu.anthropic.claude-haiku-5-5.
         bedrock:
             default:
+                # The app's async-aws client (config/services.yaml), so an evaluation run can record
+                # and replay raw HTTP with Symfony AI's CassetteHttpClient. Live otherwise.
+                bedrock_runtime_client: AsyncAws\BedrockRuntime\BedrockRuntimeClient
                 model_catalog:
                     # Bridge catalog in 1.0.0-BETA1 predates the 5.5 models; add them here.
                     models:
