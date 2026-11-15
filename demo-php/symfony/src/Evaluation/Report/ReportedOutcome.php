@@ -33,6 +33,7 @@ final class ReportedOutcome
         }
 
         $text = self::string($row, 'text');
+        /** @var list<array<string, mixed>> $stages */
         $stages = \is_array($row['trace'] ?? null) ? array_values(array_filter($row['trace'], \is_array(...))) : [];
         $trace = array_map(static fn (array $stage): TraceEntry => self::traceEntry($stage, $text), $stages);
         $violations = self::findings($stages, $row['violatedRules'] ?? []);

@@ -11,7 +11,7 @@
                     {% for key, row in value %}
                         <tr data-key="{{ key }}">
                             <th scope="row">{{ key }}</th>
-                            {% for column in columns %}<td>{{ (row[column] ?? null)|report_scalar }}</td>{% endfor %}
+                            {% for column in columns %}<td>{{ column is report_rate ? (row[column] ?? null)|percent : (row[column] ?? null)|report_scalar }}</td>{% endfor %}
                         </tr>
                     {% endfor %}
                 </tbody>

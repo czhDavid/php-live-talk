@@ -49,6 +49,16 @@ final class EvaluationReportExtension
     }
 
     /**
+     * A report key that holds a rate (0..1) by the evaluation's naming: agreement, precision,
+     * recall, accuracy, F1 or anything ending in "Rate".
+     */
+    #[AsTwigTest('report_rate')]
+    public function isRate(mixed $key): bool
+    {
+        return \is_string($key) && 1 === preg_match('/(Rate|^agreement|Precision|Recall|Accuracy|F1)$|^(precision|recall|accuracy)$/', $key);
+    }
+
+    /**
      * A list of objects that share their keys, so it can be drawn as a table.
      */
     #[AsTwigTest('report_table')]

@@ -142,7 +142,7 @@
             {% if cost is empty %}
                 {{ _self.not_in_run('ticket 09') }}
             {% else %}
-                <div class="card">{{ report.value(cost) }}</div>
+                <div class="cost-grid">{% for key, value in cost %}<div class="card stack" data-cost="{{ key }}"><h3>{{ key }}</h3>{{ report.value(value) }}</div>{% endfor %}</div>
             {% endif %}
         </section>
 
@@ -152,21 +152,49 @@
             {% if breakdowns is empty %}
                 {{ _self.not_in_run('ticket 11') }}
             {% else %}
+                <p class="muted">Short answers are a known hard case, so false rejections and missed violations are split by question and by text length too.</p>
                 {% for key, breakdown in breakdowns %}
-                    <h3>{{ key }}</h3>
-                    {{ report.value(breakdown, key == 'perQuestion' ? 'question' : 'group') }}
+                    <div class="stack" data-breakdown="{{ key }}">
+                        <h3>{{ {perQuestion: 'Per question (17: what is good, 18: what to improve)', perLengthBucket: 'Per text length (characters)'}[key] ?? key }}</h3>
+                        {% if breakdown is empty %}
+                            <p class="muted">No scored examples.</p>
+                        {% else %}
+                            {{ report.value(breakdown, key == 'perQuestion' ? 'question' : 'length') }}
+                        {% endif %}
+                    </div>
                 {% endfor %}
             {% endif %}
         </section>
 
         <section class="stack" aria-labelledby="candidates-heading" data-test="correction-candidates">
             <h2 id="candidates-heading">Correction candidates</h2>
-            {% set candidates = run.optionalSection('correctionCandidates').correctionCandidates ?? [] %}
-            {% if candidates is empty %}
+            {% set candidates_section = run.optionalSection('correctionCandidates') %}
+            {% set candidates = candidates_section.correctionCandidates ?? [] %}
+            {% if candidates_section is empty %}
                 {{ _self.not_in_run('ticket 11') }}
+            {% elseif candidates is empty %}
+                <p class="muted">None in this run: the pipeline agrees with every uncorrected short answer.</p>
             {% else %}
-                <p class="muted">Disagreements a human should look at. Nothing is corrected automatically.</p>
-                {{ report.value(candidates, '#') }}
+                <p class="muted">Short answers where the pipeline disagrees with an uncorrected human label. For a human to review; nothing is corrected automatically (a confirmed one goes into <code>eval/label-corrections.csv</code> by hand).</p>
+                <div class="table-scroll">
+                    <table class="data-table candidates-table">
+                        <thead><tr><th scope="col">answer</th><th scope="col">question</th><th scope="col">chars</th><th scope="col">human</th><th scope="col">pipeline</th><th scope="col">rules</th><th scope="col">text</th></tr></thead>
+                        <tbody>
+                            {% for candidate in candidates %}
+                                {% set answer_id = (candidate.answerId ?? '')|report_scalar %}
+                                <tr data-answer-id="{{ answer_id }}">
+                                    <th scope="row">{% if run.row(answer_id) %}<a href="{{ path('app_evaluation_example', {runId: run.id, answerId: answer_id}) }}">{{ answer_id }}</a>{% else %}{{ answer_id }}{% endif %}</th>
+                                    <td>{{ (candidate.questionId ?? null)|report_scalar }}</td>
+                                    <td>{{ (candidate.length ?? null)|report_scalar }}</td>
+                                    <td>{{ (candidate.humanVerdict ?? null)|report_scalar }}</td>
+                                    <td>{{ (candidate.pipelineDecision ?? null)|report_scalar }}{% if (candidate.outcome ?? null) == 'escalated' %} (escalated){% endif %}</td>
+                                    <td>{{ ((candidate.violatedRules ?? [])|merge((candidate.borderlineRules ?? [])|map(r => r ~ ' borderline')))|join(', ') ?: '–' }}</td>
+                                    <td class="cell-text">{{ (candidate.text ?? '')|report_scalar }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             {% endif %}
         </section>
 

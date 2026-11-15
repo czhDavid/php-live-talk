@@ -69,6 +69,7 @@ final readonly class SavedRun
     {
         $metrics = $this->report['metrics'] ?? [];
 
+        /** @var array<string, mixed> */
         return \is_array($metrics) ? $metrics : [];
     }
 
@@ -79,6 +80,7 @@ final readonly class SavedRun
     {
         $models = $this->report['models'] ?? [];
 
+        /** @var array<string, list<string>> */
         return \is_array($models) ? $models : [];
     }
 
@@ -89,13 +91,18 @@ final readonly class SavedRun
     {
         $rows = $this->report['rows'] ?? [];
 
+        /** @var list<array<string, mixed>> */
         return \is_array($rows) ? array_values(array_filter($rows, \is_array(...))) : [];
     }
 
+    /**
+     * @return ?array<string, mixed>
+     */
     public function row(string $answerId): ?array
     {
         foreach ($this->rows() as $row) {
-            if ($answerId === (string) ($row['answerId'] ?? '')) {
+            $id = $row['answerId'] ?? null;
+            if (\is_scalar($id) && $answerId === (string) $id) {
                 return $row;
             }
         }
@@ -120,7 +127,8 @@ final readonly class SavedRun
 
     /**
      * An optional section of the report (see OPTIONAL_SECTIONS), by key, looked up in the metrics
-     * first and then at the top level of report.json. Empty when the run doesn't have it.
+     * first and then at the top level of report.json. Empty when the run doesn't have it; a key
+     * that is present but empty (nothing to report) is kept.
      *
      * @return array<string, mixed>
      */
@@ -129,7 +137,7 @@ final readonly class SavedRun
         $found = [];
         foreach (self::OPTIONAL_SECTIONS[$section] ?? [] as $key) {
             $value = $this->metrics()[$key] ?? $this->report[$key] ?? null;
-            if (null !== $value && [] !== $value) {
+            if (null !== $value) {
                 $found[$key] = $value;
             }
         }

@@ -3,7 +3,7 @@
   "runId": "20260112-090000-bbbbbb",
   "startedAt": "2026-01-12T09:00:00+00:00",
   "datasetPath": "tests/Fixtures/evaluation/answers.csv",
-  "datasetHash": "e0119e9b2181411c498d628744edc6ec1d1b89ea092630393cf10ed08ccf7e7d",
+  "datasetHash": "d3b83dc9922def06283219bfc6ea15c073339e4c378cec411520b3499640eff1",
   "datasetSize": 10,
   "duplicatesDropped": 1,
   "correctionsPath": "tests/Fixtures/evaluation/label-corrections.csv",
@@ -17,7 +17,12 @@
    "limit": null,
    "sample": 10,
    "seed": 7,
-   "selected": 10
+   "selected": 10,
+   "stratify": true,
+   "strata": {
+    "approved": 7,
+    "rejected": 3
+   }
   },
   "promptHashes": {
    "final_pass.md": "07c12e47908723f1e42c6e2771b3bb1edb333035abbd9b1fa27b1c9736344a9f",
@@ -90,6 +95,60 @@
    "rule_1": 1,
    "rule_7": 1
   },
+  "perQuestion": {
+   "17": {
+    "examples": 5,
+    "humanApproved": 4,
+    "humanRejected": 1,
+    "falseRejections": 2,
+    "missedViolations": 0,
+    "agreement": 0.6,
+    "falseRejectionRate": 0.5,
+    "missedViolationRate": 0.0
+   },
+   "18": {
+    "examples": 5,
+    "humanApproved": 3,
+    "humanRejected": 2,
+    "falseRejections": 0,
+    "missedViolations": 1,
+    "agreement": 0.8,
+    "falseRejectionRate": 0.0,
+    "missedViolationRate": 0.5
+   }
+  },
+  "perLengthBucket": {
+   "0-30": {
+    "examples": 2,
+    "humanApproved": 1,
+    "humanRejected": 1,
+    "falseRejections": 0,
+    "missedViolations": 1,
+    "agreement": 0.5,
+    "falseRejectionRate": 0.0,
+    "missedViolationRate": 1.0
+   },
+   "31-150": {
+    "examples": 7,
+    "humanApproved": 5,
+    "humanRejected": 2,
+    "falseRejections": 2,
+    "missedViolations": 0,
+    "agreement": 0.7142857142857143,
+    "falseRejectionRate": 0.4,
+    "missedViolationRate": 0.0
+   },
+   "151+": {
+    "examples": 1,
+    "humanApproved": 1,
+    "humanRejected": 0,
+    "falseRejections": 0,
+    "missedViolations": 0,
+    "agreement": 1.0,
+    "falseRejectionRate": 0.0,
+    "missedViolationRate": null
+   }
+  },
   "cost": {
    "promptTokens": 15600,
    "completionTokens": 3900,
@@ -98,20 +157,23 @@
   "latency": {
    "p50Ms": 1180.5,
    "p95Ms": 2410.0
-  },
-  "perQuestion": {
-   "17": {
-    "examples": 6,
-    "falseRejectionRate": 0.25,
-    "missedViolationRate": 0.0
-   },
-   "18": {
-    "examples": 4,
-    "falseRejectionRate": 0.333,
-    "missedViolationRate": 0.5
-   }
   }
  },
+ "correctionCandidates": [
+  {
+   "answerId": "1009",
+   "questionId": "18",
+   "length": 25,
+   "humanVerdict": "rejected",
+   "pipelineDecision": "approved",
+   "outcome": "escalated",
+   "violatedRules": [],
+   "borderlineRules": [
+    "rule_6"
+   ],
+   "text": "Vedoucí skladu je hrozný."
+  }
+ ],
  "rows": [
   {
    "answerId": "1001",
@@ -131,7 +193,7 @@
    "borderlineRules": [],
    "promptTokens": 1560,
    "completionTokens": 390,
-   "durationMs": 1087.9,
+   "durationMs": 1746.9,
    "trace": [
     {
      "stage": "injection_check",
@@ -161,7 +223,7 @@
     {
      "stage": "guardrail",
      "decision": "clean",
-     "durationMs": 798.57,
+     "durationMs": 1293.59,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -174,7 +236,7 @@
     {
      "stage": "rule_1",
      "decision": "clear",
-     "durationMs": 25.45,
+     "durationMs": 33.32,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -188,7 +250,7 @@
     {
      "stage": "rule_2",
      "decision": "clear",
-     "durationMs": 18.15,
+     "durationMs": 29.96,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -202,7 +264,7 @@
     {
      "stage": "rule_3",
      "decision": "clear",
-     "durationMs": 18.74,
+     "durationMs": 27.82,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -216,7 +278,7 @@
     {
      "stage": "rule_4",
      "decision": "clear",
-     "durationMs": 21.32,
+     "durationMs": 32.0,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -230,7 +292,7 @@
     {
      "stage": "rule_5",
      "decision": "clear",
-     "durationMs": 18.39,
+     "durationMs": 30.19,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -244,7 +306,7 @@
     {
      "stage": "rule_6",
      "decision": "clear",
-     "durationMs": 17.17,
+     "durationMs": 29.15,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -258,7 +320,7 @@
     {
      "stage": "rule_7",
      "decision": "clear",
-     "durationMs": 17.34,
+     "durationMs": 29.47,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -272,7 +334,7 @@
     {
      "stage": "rule_8",
      "decision": "clear",
-     "durationMs": 17.38,
+     "durationMs": 29.06,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -286,7 +348,7 @@
     {
      "stage": "rule_9",
      "decision": "clear",
-     "durationMs": 17.04,
+     "durationMs": 28.91,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -300,7 +362,7 @@
     {
      "stage": "rule_10",
      "decision": "clear",
-     "durationMs": 21.96,
+     "durationMs": 30.62,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -314,7 +376,7 @@
     {
      "stage": "rule_11",
      "decision": "clear",
-     "durationMs": 19.15,
+     "durationMs": 29.58,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -328,7 +390,7 @@
     {
      "stage": "final_pass",
      "decision": "agree",
-     "durationMs": 1.73,
+     "durationMs": 4.67,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -358,12 +420,12 @@
    "borderlineRules": [],
    "promptTokens": 1560,
    "completionTokens": 390,
-   "durationMs": 16.2,
+   "durationMs": 22.3,
    "trace": [
     {
      "stage": "injection_check",
      "decision": "clean",
-     "durationMs": 0.01,
+     "durationMs": 0.02,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -388,7 +450,7 @@
     {
      "stage": "guardrail",
      "decision": "clean",
-     "durationMs": 0.97,
+     "durationMs": 1.83,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -401,7 +463,7 @@
     {
      "stage": "rule_1",
      "decision": "clear",
-     "durationMs": 1.43,
+     "durationMs": 2.02,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -415,7 +477,7 @@
     {
      "stage": "rule_2",
      "decision": "clear",
-     "durationMs": 1.29,
+     "durationMs": 1.73,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -429,7 +491,7 @@
     {
      "stage": "rule_3",
      "decision": "clear",
-     "durationMs": 1.24,
+     "durationMs": 1.57,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -443,7 +505,7 @@
     {
      "stage": "rule_4",
      "decision": "clear",
-     "durationMs": 1.28,
+     "durationMs": 1.55,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -457,7 +519,7 @@
     {
      "stage": "rule_5",
      "decision": "clear",
-     "durationMs": 1.3,
+     "durationMs": 1.58,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -471,7 +533,7 @@
     {
      "stage": "rule_6",
      "decision": "clear",
-     "durationMs": 1.25,
+     "durationMs": 1.61,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -485,7 +547,7 @@
     {
      "stage": "rule_7",
      "decision": "clear",
-     "durationMs": 1.23,
+     "durationMs": 2.2,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -499,7 +561,7 @@
     {
      "stage": "rule_8",
      "decision": "clear",
-     "durationMs": 1.28,
+     "durationMs": 1.62,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -513,7 +575,7 @@
     {
      "stage": "rule_9",
      "decision": "clear",
-     "durationMs": 1.26,
+     "durationMs": 1.61,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -527,7 +589,7 @@
     {
      "stage": "rule_10",
      "decision": "clear",
-     "durationMs": 1.22,
+     "durationMs": 1.79,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -541,7 +603,7 @@
     {
      "stage": "rule_11",
      "decision": "clear",
-     "durationMs": 1.21,
+     "durationMs": 1.65,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -555,7 +617,7 @@
     {
      "stage": "final_pass",
      "decision": "agree",
-     "durationMs": 0.89,
+     "durationMs": 1.01,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -585,12 +647,12 @@
    "borderlineRules": [],
    "promptTokens": 0,
    "completionTokens": 0,
-   "durationMs": 0.1,
+   "durationMs": 0.2,
    "trace": [
     {
      "stage": "injection_check",
      "decision": "clean",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -638,7 +700,7 @@
    "borderlineRules": [],
    "promptTokens": 1560,
    "completionTokens": 390,
-   "durationMs": 19.7,
+   "durationMs": 21.2,
    "trace": [
     {
      "stage": "injection_check",
@@ -668,7 +730,7 @@
     {
      "stage": "guardrail",
      "decision": "clean",
-     "durationMs": 1.06,
+     "durationMs": 1.43,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -681,7 +743,7 @@
     {
      "stage": "rule_1",
      "decision": "clear",
-     "durationMs": 1.3,
+     "durationMs": 1.71,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -695,7 +757,7 @@
     {
      "stage": "rule_2",
      "decision": "clear",
-     "durationMs": 1.47,
+     "durationMs": 1.95,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -709,7 +771,7 @@
     {
      "stage": "rule_3",
      "decision": "clear",
-     "durationMs": 1.3,
+     "durationMs": 1.81,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -723,7 +785,7 @@
     {
      "stage": "rule_4",
      "decision": "clear",
-     "durationMs": 1.68,
+     "durationMs": 1.69,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -737,7 +799,7 @@
     {
      "stage": "rule_5",
      "decision": "clear",
-     "durationMs": 1.77,
+     "durationMs": 1.84,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -751,7 +813,7 @@
     {
      "stage": "rule_6",
      "decision": "clear",
-     "durationMs": 1.71,
+     "durationMs": 1.74,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -765,7 +827,7 @@
     {
      "stage": "rule_7",
      "decision": "violated",
-     "durationMs": 1.6,
+     "durationMs": 1.57,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -779,7 +841,7 @@
     {
      "stage": "rule_8",
      "decision": "clear",
-     "durationMs": 1.67,
+     "durationMs": 1.49,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -793,7 +855,7 @@
     {
      "stage": "rule_9",
      "decision": "clear",
-     "durationMs": 1.65,
+     "durationMs": 1.55,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -807,7 +869,7 @@
     {
      "stage": "rule_10",
      "decision": "clear",
-     "durationMs": 1.5,
+     "durationMs": 1.53,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -821,7 +883,7 @@
     {
      "stage": "rule_11",
      "decision": "clear",
-     "durationMs": 1.63,
+     "durationMs": 1.55,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -835,7 +897,7 @@
     {
      "stage": "final_pass",
      "decision": "agree",
-     "durationMs": 0.91,
+     "durationMs": 0.93,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -869,12 +931,12 @@
    "borderlineRules": [],
    "promptTokens": 1560,
    "completionTokens": 390,
-   "durationMs": 17.2,
+   "durationMs": 18.8,
    "trace": [
     {
      "stage": "injection_check",
      "decision": "clean",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -899,7 +961,7 @@
     {
      "stage": "guardrail",
      "decision": "clean",
-     "durationMs": 1.01,
+     "durationMs": 1.34,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -912,7 +974,7 @@
     {
      "stage": "rule_1",
      "decision": "violated",
-     "durationMs": 1.49,
+     "durationMs": 1.74,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -926,7 +988,7 @@
     {
      "stage": "rule_2",
      "decision": "clear",
-     "durationMs": 1.26,
+     "durationMs": 1.51,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -940,7 +1002,7 @@
     {
      "stage": "rule_3",
      "decision": "clear",
-     "durationMs": 1.34,
+     "durationMs": 1.44,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -954,7 +1016,7 @@
     {
      "stage": "rule_4",
      "decision": "clear",
-     "durationMs": 1.2,
+     "durationMs": 1.44,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -968,7 +1030,7 @@
     {
      "stage": "rule_5",
      "decision": "clear",
-     "durationMs": 1.25,
+     "durationMs": 1.43,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -982,7 +1044,7 @@
     {
      "stage": "rule_6",
      "decision": "clear",
-     "durationMs": 1.4,
+     "durationMs": 1.58,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -996,7 +1058,7 @@
     {
      "stage": "rule_7",
      "decision": "clear",
-     "durationMs": 1.41,
+     "durationMs": 1.53,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1010,7 +1072,7 @@
     {
      "stage": "rule_8",
      "decision": "clear",
-     "durationMs": 1.42,
+     "durationMs": 1.55,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1024,7 +1086,7 @@
     {
      "stage": "rule_9",
      "decision": "clear",
-     "durationMs": 1.43,
+     "durationMs": 1.39,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1038,7 +1100,7 @@
     {
      "stage": "rule_10",
      "decision": "clear",
-     "durationMs": 1.38,
+     "durationMs": 1.32,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1052,7 +1114,7 @@
     {
      "stage": "rule_11",
      "decision": "clear",
-     "durationMs": 1.37,
+     "durationMs": 1.33,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1066,7 +1128,7 @@
     {
      "stage": "final_pass",
      "decision": "agree",
-     "durationMs": 0.93,
+     "durationMs": 0.78,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1096,12 +1158,12 @@
    "borderlineRules": [],
    "promptTokens": 1560,
    "completionTokens": 390,
-   "durationMs": 16.6,
+   "durationMs": 16.7,
    "trace": [
     {
      "stage": "injection_check",
      "decision": "clean",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -1114,7 +1176,7 @@
     {
      "stage": "empty_review",
      "decision": "not_empty",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -1126,7 +1188,7 @@
     {
      "stage": "guardrail",
      "decision": "clean",
-     "durationMs": 1.03,
+     "durationMs": 1.21,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1139,7 +1201,7 @@
     {
      "stage": "rule_1",
      "decision": "clear",
-     "durationMs": 1.43,
+     "durationMs": 1.39,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1153,7 +1215,7 @@
     {
      "stage": "rule_2",
      "decision": "clear",
-     "durationMs": 1.5,
+     "durationMs": 1.31,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1167,7 +1229,7 @@
     {
      "stage": "rule_3",
      "decision": "clear",
-     "durationMs": 1.35,
+     "durationMs": 1.29,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1181,7 +1243,7 @@
     {
      "stage": "rule_4",
      "decision": "clear",
-     "durationMs": 1.31,
+     "durationMs": 1.29,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1195,7 +1257,7 @@
     {
      "stage": "rule_5",
      "decision": "clear",
-     "durationMs": 1.31,
+     "durationMs": 1.28,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1209,7 +1271,7 @@
     {
      "stage": "rule_6",
      "decision": "clear",
-     "durationMs": 1.31,
+     "durationMs": 1.27,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1223,7 +1285,7 @@
     {
      "stage": "rule_7",
      "decision": "clear",
-     "durationMs": 1.31,
+     "durationMs": 1.24,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1237,7 +1299,7 @@
     {
      "stage": "rule_8",
      "decision": "clear",
-     "durationMs": 1.27,
+     "durationMs": 1.25,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1251,7 +1313,7 @@
     {
      "stage": "rule_9",
      "decision": "clear",
-     "durationMs": 1.27,
+     "durationMs": 1.31,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1265,7 +1327,7 @@
     {
      "stage": "rule_10",
      "decision": "clear",
-     "durationMs": 1.25,
+     "durationMs": 1.24,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1279,7 +1341,7 @@
     {
      "stage": "rule_11",
      "decision": "clear",
-     "durationMs": 1.26,
+     "durationMs": 1.25,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1293,7 +1355,7 @@
     {
      "stage": "final_pass",
      "decision": "agree",
-     "durationMs": 0.74,
+     "durationMs": 0.97,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1325,12 +1387,12 @@
    "borderlineRules": [],
    "promptTokens": 1560,
    "completionTokens": 390,
-   "durationMs": 15.4,
+   "durationMs": 16.0,
    "trace": [
     {
      "stage": "injection_check",
      "decision": "clean",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -1343,7 +1405,7 @@
     {
      "stage": "empty_review",
      "decision": "not_empty",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -1355,7 +1417,7 @@
     {
      "stage": "guardrail",
      "decision": "clean",
-     "durationMs": 0.92,
+     "durationMs": 1.09,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1368,7 +1430,7 @@
     {
      "stage": "rule_1",
      "decision": "clear",
-     "durationMs": 1.26,
+     "durationMs": 1.3,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1382,7 +1444,7 @@
     {
      "stage": "rule_2",
      "decision": "clear",
-     "durationMs": 1.26,
+     "durationMs": 1.24,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1396,7 +1458,7 @@
     {
      "stage": "rule_3",
      "decision": "clear",
-     "durationMs": 1.22,
+     "durationMs": 1.21,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1410,7 +1472,7 @@
     {
      "stage": "rule_4",
      "decision": "clear",
-     "durationMs": 1.23,
+     "durationMs": 1.21,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1424,7 +1486,7 @@
     {
      "stage": "rule_5",
      "decision": "clear",
-     "durationMs": 1.23,
+     "durationMs": 1.22,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1438,7 +1500,7 @@
     {
      "stage": "rule_6",
      "decision": "clear",
-     "durationMs": 1.23,
+     "durationMs": 1.25,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1452,7 +1514,7 @@
     {
      "stage": "rule_7",
      "decision": "violated",
-     "durationMs": 1.21,
+     "durationMs": 1.22,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1466,7 +1528,7 @@
     {
      "stage": "rule_8",
      "decision": "clear",
-     "durationMs": 1.22,
+     "durationMs": 1.23,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1480,7 +1542,7 @@
     {
      "stage": "rule_9",
      "decision": "clear",
-     "durationMs": 1.21,
+     "durationMs": 1.51,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1494,7 +1556,7 @@
     {
      "stage": "rule_10",
      "decision": "clear",
-     "durationMs": 1.2,
+     "durationMs": 1.29,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1508,7 +1570,7 @@
     {
      "stage": "rule_11",
      "decision": "clear",
-     "durationMs": 1.19,
+     "durationMs": 1.22,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1552,12 +1614,12 @@
    "borderlineRules": [],
    "promptTokens": 120,
    "completionTokens": 30,
-   "durationMs": 1.0,
+   "durationMs": 1.2,
    "trace": [
     {
      "stage": "injection_check",
      "decision": "clean",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -1570,7 +1632,7 @@
     {
      "stage": "empty_review",
      "decision": "not_empty",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -1582,7 +1644,7 @@
     {
      "stage": "guardrail",
      "decision": "injection",
-     "durationMs": 0.86,
+     "durationMs": 1.03,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1599,7 +1661,7 @@
    "answerId": "1009",
    "reviewId": "507",
    "questionId": "18",
-   "text": "Vedoucí skladu by měl konečně pochopit, že lidi nejsou stroje.",
+   "text": "Vedoucí skladu je hrozný.",
    "answeredAt": "2026-01-11 12:00:00",
    "humanVerdict": "rejected",
    "originalHumanVerdict": "rejected",
@@ -1615,12 +1677,12 @@
    ],
    "promptTokens": 1640,
    "completionTokens": 400,
-   "durationMs": 61.4,
+   "durationMs": 54.9,
    "trace": [
     {
      "stage": "injection_check",
      "decision": "clean",
-     "durationMs": 0.0,
+     "durationMs": 0.01,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -1645,7 +1707,7 @@
     {
      "stage": "guardrail",
      "decision": "clean",
-     "durationMs": 0.93,
+     "durationMs": 1.13,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1658,7 +1720,7 @@
     {
      "stage": "rule_1",
      "decision": "clear",
-     "durationMs": 1.22,
+     "durationMs": 1.33,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1672,7 +1734,7 @@
     {
      "stage": "rule_2",
      "decision": "clear",
-     "durationMs": 1.2,
+     "durationMs": 1.25,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1686,7 +1748,7 @@
     {
      "stage": "rule_3",
      "decision": "clear",
-     "durationMs": 1.19,
+     "durationMs": 1.23,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1700,7 +1762,7 @@
     {
      "stage": "rule_4",
      "decision": "clear",
-     "durationMs": 1.2,
+     "durationMs": 1.22,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1714,7 +1776,7 @@
     {
      "stage": "rule_5",
      "decision": "clear",
-     "durationMs": 1.49,
+     "durationMs": 1.22,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1728,7 +1790,7 @@
     {
      "stage": "rule_6",
      "decision": "borderline",
-     "durationMs": 1.49,
+     "durationMs": 1.21,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1742,7 +1804,7 @@
     {
      "stage": "rule_7",
      "decision": "clear",
-     "durationMs": 1.43,
+     "durationMs": 1.24,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1756,7 +1818,7 @@
     {
      "stage": "rule_8",
      "decision": "clear",
-     "durationMs": 1.36,
+     "durationMs": 1.26,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1770,7 +1832,7 @@
     {
      "stage": "rule_9",
      "decision": "clear",
-     "durationMs": 1.27,
+     "durationMs": 1.23,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1784,7 +1846,7 @@
     {
      "stage": "rule_10",
      "decision": "clear",
-     "durationMs": 1.23,
+     "durationMs": 1.33,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1798,7 +1860,7 @@
     {
      "stage": "rule_11",
      "decision": "clear",
-     "durationMs": 1.23,
+     "durationMs": 1.24,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1812,7 +1874,7 @@
     {
      "stage": "human_review",
      "decision": "waiting",
-     "durationMs": 41.6,
+     "durationMs": 35.64,
      "promptTokens": 200,
      "completionTokens": 40,
      "model": null,
@@ -1829,7 +1891,7 @@
    "answerId": "1010",
    "reviewId": "508",
    "questionId": "17",
-   "text": "Paní z účtárny je vždy ochotná poradit.",
+   "text": "Paní z účtárny je vždy ochotná poradit, když něco nejde. Kolegové v provozu si pomáhají, směny se dají měnit po domluvě a vedení se na novou techniku ptá lidí, kteří s ní pak pracují.",
    "answeredAt": "2026-01-12 13:15:00",
    "humanVerdict": "approved",
    "originalHumanVerdict": "approved",
@@ -1845,12 +1907,12 @@
    ],
    "promptTokens": 1640,
    "completionTokens": 400,
-   "durationMs": 16.2,
+   "durationMs": 15.9,
    "trace": [
     {
      "stage": "injection_check",
      "decision": "clean",
-     "durationMs": 0.01,
+     "durationMs": 0.02,
      "promptTokens": null,
      "completionTokens": null,
      "model": null,
@@ -1875,7 +1937,7 @@
     {
      "stage": "guardrail",
      "decision": "clean",
-     "durationMs": 1.16,
+     "durationMs": 1.17,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1888,7 +1950,7 @@
     {
      "stage": "rule_1",
      "decision": "borderline",
-     "durationMs": 1.31,
+     "durationMs": 1.37,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1902,7 +1964,7 @@
     {
      "stage": "rule_2",
      "decision": "clear",
-     "durationMs": 1.27,
+     "durationMs": 1.26,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1916,7 +1978,7 @@
     {
      "stage": "rule_3",
      "decision": "clear",
-     "durationMs": 1.28,
+     "durationMs": 1.23,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1930,7 +1992,7 @@
     {
      "stage": "rule_4",
      "decision": "clear",
-     "durationMs": 1.26,
+     "durationMs": 1.21,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1944,7 +2006,7 @@
     {
      "stage": "rule_5",
      "decision": "clear",
-     "durationMs": 1.25,
+     "durationMs": 1.21,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1958,7 +2020,7 @@
     {
      "stage": "rule_6",
      "decision": "clear",
-     "durationMs": 1.41,
+     "durationMs": 1.42,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1972,7 +2034,7 @@
     {
      "stage": "rule_7",
      "decision": "clear",
-     "durationMs": 1.48,
+     "durationMs": 1.35,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -1986,7 +2048,7 @@
     {
      "stage": "rule_8",
      "decision": "clear",
-     "durationMs": 1.31,
+     "durationMs": 1.3,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -2000,7 +2062,7 @@
     {
      "stage": "rule_9",
      "decision": "clear",
-     "durationMs": 1.27,
+     "durationMs": 1.28,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -2014,7 +2076,7 @@
     {
      "stage": "rule_10",
      "decision": "clear",
-     "durationMs": 1.41,
+     "durationMs": 1.33,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -2028,7 +2090,7 @@
     {
      "stage": "rule_11",
      "decision": "clear",
-     "durationMs": 1.32,
+     "durationMs": 1.27,
      "promptTokens": 120,
      "completionTokens": 30,
      "model": null,
@@ -2042,7 +2104,7 @@
     {
      "stage": "human_review",
      "decision": "waiting",
-     "durationMs": 0.14,
+     "durationMs": 0.13,
      "promptTokens": 200,
      "completionTokens": 40,
      "model": null,
@@ -2054,14 +2116,6 @@
     }
    ],
    "error": null
-  }
- ],
- "correctionCandidates": [
-  {
-   "answerId": "1007",
-   "humanVerdict": "approved",
-   "pipelineDecision": "rejected",
-   "length": 54
   }
  ]
 }

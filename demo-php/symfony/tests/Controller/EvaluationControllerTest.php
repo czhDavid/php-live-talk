@@ -109,9 +109,31 @@ final class EvaluationControllerTest extends WebTestCase
         self::assertStringContainsString('p95Ms', $cost);
         self::assertStringContainsString('2410', $cost);
         self::assertStringNotContainsString('Not in this run', $cost);
-        self::assertSame(['17', '6', '0.25', '0'], $crawler->filter('[data-test=breakdowns] tr[data-key="17"] > *')->each(static fn ($c): string => $c->text()));
-        self::assertStringContainsString('1007', $crawler->filter('[data-test=correction-candidates]')->text());
-        self::assertStringContainsString('test-model-large', $crawler->filter('[data-test=run-config]')->text());
+        // examples, human approved / rejected, false rejections, missed violations, agreement, both rates
+        self::assertSame(
+            ['17', '5', '4', '1', '2', '0', '60.0 %', '50.0 %', '0.0 %'],
+            $crawler->filter('[data-test=breakdowns] [data-breakdown=perQuestion] tr[data-key="17"] > *')->each(static fn ($c): string => $c->text()),
+        );
+        self::assertSame(
+            ['151+', '1', '1', '0', '0', '0', '100.0 %', '0.0 %', '–'],
+            $crawler->filter('[data-test=breakdowns] [data-breakdown=perLengthBucket] tr[data-key="151+"] > *')->each(static fn ($c): string => $c->text()),
+        );
+
+        $candidate = $crawler->filter('[data-test=correction-candidates] tr[data-answer-id="1009"]');
+        self::assertStringContainsString('Vedoucí skladu je hrozný.', $candidate->text());
+        self::assertStringContainsString('rule_6', $candidate->text());
+        $this->client->click($candidate->filter('a')->link());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', '1009');
+    }
+
+    public function testTheRunConfigurationShowsModelsAndAStratifiedSample(): void
+    {
+        $crawler = $this->client->request('GET', '/evaluation/'.self::NEWER);
+
+        $config = $crawler->filter('[data-test=run-config]')->text();
+        self::assertStringContainsString('test-model-large', $config);
+        self::assertStringContainsString('stratified (approved 7, rejected 3)', $config);
     }
 
     public function testAnUnfinishedRunSaysHowToFinishIt(): void

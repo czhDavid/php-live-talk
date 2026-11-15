@@ -144,6 +144,9 @@
     .run-meta { font-size: .85rem; }
     .headline-row { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .92rem; }
     .config-fields { font-size: .85rem; }
+    dl.config-fields dd { white-space: normal; }
+    .cost-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .cost-grid dl.fields dd { overflow-wrap: normal; }
     .metric-grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
     .metric { padding: 12px; }
     .metric dt { color: var(--muted); font-size: .82rem; }
@@ -161,6 +164,7 @@
     .filter-nav { font-size: .9rem; }
     .filter-nav a { text-decoration: none; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
     .filter-nav a[aria-current] { border-color: var(--accent); font-weight: 700; }
+    .data-table td.cell-text { text-align: left; white-space: normal; min-width: 16em; overflow-wrap: anywhere; }
     .pill-bad { background: var(--bad-bg); color: var(--bad); }
     .not-in-run { margin: 0; font-style: italic; }
     .disagreement p { margin: 0; }

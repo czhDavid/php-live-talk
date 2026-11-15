@@ -9,6 +9,7 @@
         {{ selection.selected ?? '?' }} selected
         {%- if selection.sample ?? null %} · sample {{ selection.sample }}{% endif %}
         {%- if selection.seed ?? null %} · seed {{ selection.seed }}{% endif %}
+        {%- if selection.stratify ?? false %} · stratified{% if selection.strata ?? {} %} ({% for verdict, size in selection.strata %}{{ verdict }} {{ size }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}{% endif %}
         {%- if selection.limit ?? null %} · limit {{ selection.limit }}{% endif %}
     </dd>
     <dt>corrections</dt>

@@ -69,6 +69,7 @@ final readonly class SavedRuns
         }
         $data = json_decode($this->filesystem->readFile($path), true);
 
+        /** @var ?array<string, mixed> */
         return \is_array($data) ? $data : null;
     }
 
