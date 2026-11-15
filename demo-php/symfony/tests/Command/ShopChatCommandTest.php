@@ -50,6 +50,16 @@ final class ShopChatCommandTest extends KernelTestCase
         self::assertStringContainsString('Bedrock is down.', $tester->getDisplay());
     }
 
+    public function testItReportsAnExpiredConversationCleanly(): void
+    {
+        $tester = $this->commandTester();
+
+        $tester->execute(['customer' => 'maya', 'message' => 'Something brighter?', '--conversation' => '019a8b2e-0000-7000-8000-000000000000']);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('has expired', $tester->getDisplay());
+    }
+
     public function testItReportsAnUnknownCustomerCleanly(): void
     {
         $tester = $this->commandTester();

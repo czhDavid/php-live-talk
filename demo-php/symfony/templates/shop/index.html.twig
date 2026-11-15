@@ -32,6 +32,10 @@
                 </div>
             </div>
 
+            {% for notice in app.flashes('notice') %}
+                <div class="banner banner-notice" role="status" data-test="notice">{{ notice }}</div>
+            {% endfor %}
+
             {% if exchanges is empty %}
                 <p class="muted" data-test="empty">No messages yet. Type one below or pick a suggested prompt.</p>
             {% else %}

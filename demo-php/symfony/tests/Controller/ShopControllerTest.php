@@ -6,6 +6,7 @@ namespace App\Tests\Controller;
 
 use Symfony\AI\Platform\Exception\ServerException;
 use App\Tests\Support\ScriptedModel;
+use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Result\ToolCallResult;
@@ -13,6 +14,7 @@ use Symfony\AI\Platform\TraceablePlatform;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Form;
+use Symfony\Component\Uid\UuidV7;
 
 final class ShopControllerTest extends WebTestCase
 {
@@ -110,6 +112,28 @@ final class ShopControllerTest extends WebTestCase
 
         $this->send($client, 'maya', 'Hello again');
         self::assertSame([['user', 'Hello again']], self::conversationOf($this->modelRequests[1]), 'a fresh conversation');
+    }
+
+    public function testAMessageAfterTheStoredConversationExpiredStartsAFreshOneWithANotice(): void
+    {
+        $client = $this->client();
+        $this->model()->replyInSequenceForAgent('shopping_assistant', 'The navy v-neck is a classic.', 'The white v-neck is brighter.');
+        $this->send($client, 'maya', 'Pick me a v-neck t-shirt');
+        $expired = $client->getCrawler()->filter('[data-test=conversation-id]')->text();
+
+        // The message store's TTL drops the conversation; the session still lists its turns.
+        $store = self::getContainer()->get('ai.message_store.cache.shopping_conversations');
+        self::assertInstanceOf(MessageStoreInterface::class, $store);
+        $store->delete(UuidV7::fromString($expired));
+
+        $this->send($client, 'maya', 'Something brighter?');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('[data-test=notice]', 'expired');
+        self::assertSelectorCount(1, '[data-test=turn]');
+        self::assertSelectorTextContains('[data-test=turn] [data-test=reply]', 'The white v-neck is brighter.');
+        self::assertNotSame($expired, $client->getCrawler()->filter('[data-test=conversation-id]')->text());
+        self::assertSame([['user', 'Something brighter?']], self::conversationOf($this->modelRequests[1]), 'the model starts with no history');
     }
 
     public function testSwitchingCustomerShowsASeparateConversation(): void

@@ -6,6 +6,8 @@ namespace App\Controller;
 
 use App\Form\ChatSubmission;
 use App\Form\ChatType;
+use App\Shopping\ChatTurn;
+use App\Shopping\ConversationExpiredException;
 use App\Shopping\ConversationOfAnotherCustomerException;
 use App\Shopping\Customer\CustomerRepository;
 use App\Shopping\Customer\UnknownCustomerException;
@@ -49,7 +51,7 @@ final class ShopController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $message = trim((string) $submission->message);
             try {
-                $turn = $this->assistant->chat($customer, $message, $this->conversations->conversationIdOf($customer));
+                $turn = $this->send($customer, $message);
                 $this->conversations->record($customer, $message, $turn);
 
                 return $this->redirectToRoute('app_shop', ['customer' => $customer]);
@@ -82,6 +84,22 @@ final class ShopController extends AbstractController
         $this->conversations->clear($customer);
 
         return $this->redirectToRoute('app_shop', ['customer' => $customer]);
+    }
+
+    /**
+     * Continues the customer's conversation, or starts a new one when the message store no longer holds it
+     * (the page would otherwise show turns the model has forgotten).
+     */
+    private function send(string $customer, string $message): ChatTurn
+    {
+        try {
+            return $this->assistant->chat($customer, $message, $this->conversations->conversationIdOf($customer));
+        } catch (ConversationExpiredException) {
+            $this->conversations->clear($customer);
+            $this->addFlash('notice', 'Your earlier conversation expired, so this message started a new one.');
+
+            return $this->assistant->chat($customer, $message);
+        }
     }
 
     private function memoryOf(string $customer): string

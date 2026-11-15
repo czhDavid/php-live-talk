@@ -48,8 +48,9 @@ final readonly class ShoppingAssistant
      * @param string|null $conversationId the id of an earlier turn to continue that conversation; null starts a new one
      *
      * @throws UnknownCustomerException               when there is no customer with that id
+     * @throws ConversationExpiredException           when the message store no longer holds that conversation (e.g. its TTL dropped it)
      * @throws ConversationOfAnotherCustomerException when another customer started that conversation
-     * @throws ShoppingAssistantException             when the conversation id is not one, or the model call or the agent run fails
+     * @throws ShoppingAssistantException           when the conversation id is not one, or the model call or the agent run fails
      */
     public function chat(string $customerId, string $message, ?string $conversationId = null): ChatTurn
     {
@@ -63,6 +64,11 @@ final readonly class ShoppingAssistant
             ? new MessageBag($userMessage)
             : MessageBag::forId(self::conversationUid($conversationId), $userMessage);
         $stored = $this->conversations->load($input->getId());
+        if (null !== $conversationId && 0 === \count($stored)) {
+            // Otherwise the message store would quietly restart the "continued" conversation from scratch
+            // while the caller still shows its earlier turns.
+            throw ConversationExpiredException::withId($conversationId);
+        }
         $this->assertOwnedBy($customerId, $stored);
         // Agent::call() merges this metadata into the stored bag, so the message store keeps the owner.
         $input->getMetadata()->add(self::CUSTOMER_ID, $customerId);

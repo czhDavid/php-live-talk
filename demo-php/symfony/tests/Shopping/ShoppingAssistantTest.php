@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Shopping;
 
 use App\Shopping\ChatTurn;
+use App\Shopping\ConversationExpiredException;
 use App\Shopping\ConversationOfAnotherCustomerException;
 use App\Shopping\Customer\UnknownCustomerException;
 use App\Shopping\ShoppingAssistant;
@@ -21,6 +22,7 @@ use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\TraceablePlatform;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Uid\Uuid;
 
 final class ShoppingAssistantTest extends KernelTestCase
 {
@@ -428,6 +430,20 @@ final class ShoppingAssistantTest extends KernelTestCase
             [['user', 'Pick me a v-neck t-shirt'], ['assistant', 'The navy v-neck is a classic.'], ['user', 'Something brighter?']],
             self::conversationOf($this->platform()->getCalls()[1]['input']),
         );
+    }
+
+    public function testContinuingAConversationTheStoreNoLongerHoldsThrowsWithoutCallingTheModel(): void
+    {
+        $expired = Uuid::v7()->toRfc4122(); // e.g. dropped by the store's TTL
+
+        try {
+            $this->chat('Something brighter?', $expired);
+            self::fail('Expected a ConversationExpiredException.');
+        } catch (ConversationExpiredException $e) {
+            self::assertStringContainsString($expired, $e->getMessage());
+        }
+
+        self::assertSame([], $this->platform()->getCalls());
     }
 
     public function testAMalformedConversationIdIsRejected(): void
