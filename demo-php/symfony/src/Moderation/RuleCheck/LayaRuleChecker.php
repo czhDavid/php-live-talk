@@ -12,25 +12,25 @@ use Symfony\AI\Platform\Bridge\Decision\Answer\Answers;
 use Symfony\AI\Platform\Bridge\Decision\Evaluation;
 use Symfony\AI\Platform\Bridge\Decision\Question\NoulQuestion;
 use Symfony\AI\Platform\PlatformInterface;
+use Symfony\AI\Platform\Result\ResultInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Checks each rule with Laya, a local decision model (ModernBERT scorer, no text generation)
- * served by Ollama. Each rule is one yes/no ("noul") question about the review, sent through
- * Symfony AI's Ollama bridge as a Decision Evaluation; Laya answers with a calibrated
- * probability that the rule is violated, which thresholds turn into a rule finding.
+ * Checks each rule with Laya, a local decision model served by Ollama.
  *
- * One request per rule, so each rule keeps its own trace entry, duration and token usage.
- * Laya can't quote text, so its findings carry no evidence; the reason states the probability.
+ * Per rule: ask Laya one yes/no question about the review (config/laya.yaml), read the
+ * probability of "yes, the rule is violated", and turn it into an outcome with two thresholds.
+ * One request per rule, so each rule gets its own trace entry, duration and token usage.
+ *
+ * Laya scores text but can't quote it, so findings carry no evidence; the reason states the
+ * probability instead.
  */
 #[AsTaggedItem('laya')]
 final readonly class LayaRuleChecker implements RuleChecker
 {
-    private const string QUESTION_ID = 'violated';
-
     /**
-     * @param array<string, array{instructions: string, true?: string, false?: string}> $questions by rule id
+     * @param array<string, string> $questions one yes/no question per rule id
      */
     public function __construct(
         #[Autowire(service: 'ai.platform.ollama')]
@@ -72,35 +72,48 @@ final readonly class LayaRuleChecker implements RuleChecker
         $question = $this->questions[$ruleId];
 
         try {
-            $result = $this->platform->invoke($this->model, new Evaluation($review, [
-                self::QUESTION_ID => new NoulQuestion($question['instructions'], $question['true'] ?? null, $question['false'] ?? null),
-            ]))->getResult();
-            $answers = $result->getContent();
-            if (!$answers instanceof Answers) {
-                throw new \UnexpectedValueException(\sprintf('Expected decision answers, got "%s".', get_debug_type($answers)));
-            }
-            $probability = $answers->getNoul(self::QUESTION_ID)->getProbability();
+            $result = $this->ask($question, $review);
+            $probability = self::violationProbability($result);
         } catch (\Throwable $e) {
             throw ModerationException::fromAgentFailure(\sprintf('Laya rule check "%s"', $ruleId), $e);
         }
 
-        $outcome = match (true) {
+        $outcome = $this->outcomeFor($probability);
+        $reason = \sprintf('Laya scored a %d %% probability that this rule is violated.', (int) round($probability * 100));
+        $score = new LayaRuleScore($ruleId, $outcome, round($probability, 3), $reason, $question, $this->model);
+
+        return new CheckedRule(
+            new RuleFinding($ruleId, $outcome, evidence: '', reason: $reason),
+            TraceEntry::record($ruleId, TraceEntry::summarize($review), $score, $outcome->value, $start, $result),
+        );
+    }
+
+    /**
+     * One Symfony AI Decision evaluation: the review plus a single yes/no ("noul") question.
+     */
+    private function ask(string $question, string $review): ResultInterface
+    {
+        $evaluation = new Evaluation($review, ['violated' => new NoulQuestion($question)]);
+
+        return $this->platform->invoke($this->model, $evaluation)->getResult();
+    }
+
+    private static function violationProbability(ResultInterface $result): float
+    {
+        $answers = $result->getContent();
+        if (!$answers instanceof Answers) {
+            throw new \UnexpectedValueException(\sprintf('Expected decision answers, got "%s".', get_debug_type($answers)));
+        }
+
+        return $answers->getNoul('violated')->getProbability();
+    }
+
+    private function outcomeFor(float $probability): RuleOutcome
+    {
+        return match (true) {
             $probability >= $this->violatedThreshold => RuleOutcome::Violated,
             $probability >= $this->borderlineThreshold => RuleOutcome::Borderline,
             default => RuleOutcome::Clear,
         };
-        $reason = \sprintf('Laya scored a %d %% probability that this rule is violated.', (int) round($probability * 100));
-
-        return new CheckedRule(
-            new RuleFinding($ruleId, $outcome, '', $reason),
-            TraceEntry::record(
-                $ruleId,
-                TraceEntry::summarize($review),
-                new LayaRuleScore($ruleId, $outcome, round($probability, 3), $reason, $question['instructions'], $this->model),
-                $outcome->value,
-                $start,
-                $result,
-            ),
-        );
     }
 }

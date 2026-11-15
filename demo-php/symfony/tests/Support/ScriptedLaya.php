@@ -29,7 +29,7 @@ final class ScriptedLaya
     private ?\Throwable $failure = null;
 
     /**
-     * @param array<string, array{instructions: string}> $questions
+     * @param array<string, string> $questions one yes/no question per rule id
      */
     public function __construct(
         #[Autowire('%app.laya.rule_questions%')]
@@ -66,8 +66,8 @@ final class ScriptedLaya
         }
 
         $payload = $input instanceof Evaluation ? $input->jsonSerialize() : (array) $input;
-        $instructions = array_values($payload['questions'] ?? [])[0]['instructions'] ?? null;
-        $ruleId = array_find_key($this->questions, static fn (array $question): bool => $question['instructions'] === $instructions)
+        $question = array_values($payload['questions'] ?? [])[0]['instructions'] ?? null;
+        $ruleId = array_search($question, $this->questions, true) ?: null
             ?? throw new \LogicException('The Laya request asks no known rule question.');
         $this->calledRules[] = $ruleId;
 

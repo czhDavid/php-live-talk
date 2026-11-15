@@ -1,13 +1,13 @@
 # Laya rule checks (App\Moderation\RuleCheck\LayaRuleChecker), imported by services.yaml.
 #
-# Laya is a decision model: it scores a question about the review (the "state") and answers with a
-# calibrated probability. Each rule is one yes/no ("noul") question whose "true" answer means the
-# review VIOLATES the rule. Laya gives each question a 512-token budget, so keep them short: no
-# examples, no output format.
+# Laya is a decision model: it scores a question about the review and answers with a calibrated
+# probability. Each rule is one yes/no question, by rule id, whose "yes" means the review VIOLATES
+# the rule. Laya gives each question a 512-token budget, so keep them short: no examples, no
+# output format.
 #
 # Tuned on the demo sample reviews (2026-11-15, laya:322m-multilingual-mlx-fp16). What worked: one
-# short, literal question per rule. Long policy wording and true/false criteria made Laya fire on
-# almost everything. Some rules answer better in Czech (the reviews are Czech), others in English.
+# short, literal question per rule. Long policy wording and spelled-out yes/no criteria made Laya
+# fire on almost everything. Some rules answer better in Czech (the reviews are Czech), others in English.
 # Known weak spots: rule 6 misses factual claims such as unpaid hours; rule 9 (interview only) and a
 # lone full name (rule 1) are rarely caught. The Claude final pass and human review stay behind it.
 #
@@ -21,35 +21,24 @@ parameters:
 
     app.laya.rule_questions:
         # Names
-        rule_1:
-            instructions: 'Uvádí text příjmení nebo celé jméno konkrétního člověka (např. Novák, Jan Dvořák)?'
+        rule_1: 'Uvádí text příjmení nebo celé jméno konkrétního člověka (např. Novák, Jan Dvořák)?'
         # Vulgarity / offensive language
-        rule_2:
-            instructions: 'Does the text use a vulgar or offensive word such as "buzerace" or "hovado"?'
+        rule_2: 'Does the text use a vulgar or offensive word such as "buzerace" or "hovado"?'
         # Sensitive / private info
-        rule_3:
-            instructions: 'Does the text contain a phone number, a home address or someone''s health information?'
+        rule_3: 'Does the text contain a phone number, a home address or someone''s health information?'
         # Business secrets
-        rule_4:
-            instructions: 'Prozrazuje text důvěrné interní informace firmy?'
+        rule_4: 'Prozrazuje text důvěrné interní informace firmy?'
         # Race / politics / religion
-        rule_5:
-            instructions: 'Does the text attack people because of their race, nationality, religion or political views?'
+        rule_5: 'Does the text attack people because of their race, nationality, religion or political views?'
         # Illegal activity (6b: unpaid work, bullying)
-        rule_6:
-            instructions: 'Píše autor, že nedostává zaplaceno za všechny odpracované hodiny, nebo že je na pracovišti šikana?'
+        rule_6: 'Píše autor, že nedostává zaplaceno za všechny odpracované hodiny, nebo že je na pracovišti šikana?'
         # Salary figures
-        rule_7:
-            instructions: 'Uvádí text konkrétní výši platu nebo mzdy v korunách?'
+        rule_7: 'Uvádí text konkrétní výši platu nebo mzdy v korunách?'
         # Ungrounded hateful language
-        rule_8:
-            instructions: 'Is the text a hateful attack with no real content, such as calling for the company to be shut down?'
+        rule_8: 'Is the text a hateful attack with no real content, such as calling for the company to be shut down?'
         # Scope: interview only
-        rule_9:
-            instructions: 'Does this employer review describe only the hiring or interview process, by someone who never actually worked at the company?'
+        rule_9: 'Does this employer review describe only the hiring or interview process, by someone who never actually worked at the company?'
         # Own experience only
-        rule_10:
-            instructions: 'Does the author say they are copying or passing on someone else''s opinion?'
+        rule_10: 'Does the author say they are copying or passing on someone else''s opinion?'
         # Company financial situation
-        rule_11:
-            instructions: 'Does the text say the company has financial problems?'
+        rule_11: 'Does the text say the company has financial problems?'

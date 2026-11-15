@@ -25,13 +25,13 @@ final class RuleCheckerConfigurationTest extends KernelTestCase
 
     public function testEveryLayaQuestionFitsLayasPerQuestionBudget(): void
     {
-        /** @var array<string, array<string, string>> $questions */
+        /** @var array<string, string> $questions */
         $questions = self::getContainer()->getParameter('app.laya.rule_questions');
 
         foreach ($questions as $ruleId => $question) {
-            self::assertNotSame('', trim($question['instructions'] ?? ''), \sprintf('%s needs instructions.', $ruleId));
+            self::assertNotSame('', trim($question), \sprintf('%s needs a question.', $ruleId));
             // Laya gives each question 512 tokens; about 4 characters per token leaves room for the review.
-            self::assertLessThan(1200, mb_strlen(implode(' ', $question)), \sprintf('%s is too long for Laya.', $ruleId));
+            self::assertLessThan(1200, mb_strlen($question), \sprintf('%s is too long for Laya.', $ruleId));
         }
     }
 }
