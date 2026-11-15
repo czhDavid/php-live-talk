@@ -20,7 +20,7 @@ use Symfony\AI\Platform\Tool\Tool;
  */
 final class ScriptedModel
 {
-    /** @var array<string, string|\Closure(): (string|ResultInterface)> */
+    /** @var array<string, string|\Closure(string): (string|ResultInterface)> */
     private array $replies = [
         'guardrail' => '{"outcome": "clean", "evidence": "", "reason": "No injection attempt."}',
         'final_pass' => '{"agreement": "agree", "reason": "The findings hold up together."}',
@@ -52,7 +52,7 @@ final class ScriptedModel
     }
 
     /**
-     * @param string|\Closure(): (string|ResultInterface) $reply a JSON string becomes a TextResult with token usage
+     * @param string|\Closure(string): (string|ResultInterface) $reply a JSON string becomes a TextResult with token usage
      */
     public function replyForRule(string $ruleId, string|\Closure $reply): void
     {
@@ -69,7 +69,7 @@ final class ScriptedModel
     }
 
     /**
-     * @param string|\Closure(): (string|ResultInterface) $reply
+     * @param string|\Closure(string): (string|ResultInterface) $reply
      */
     public function replyForAgent(string $agentId, string|\Closure $reply): void
     {
@@ -116,7 +116,7 @@ final class ScriptedModel
             ?? throw new \LogicException(\sprintf('No scripted reply for "%s".', $ruleId));
 
         if ($reply instanceof \Closure) {
-            $reply = $reply();
+            $reply = $reply($this->userTextOf($input));
             if ($reply instanceof ResultInterface) {
                 return $reply;
             }
@@ -127,6 +127,30 @@ final class ScriptedModel
         $result->getMetadata()->add('token_usage', new TokenUsage(promptTokens: 120, completionTokens: 30));
 
         return $result;
+    }
+
+    /**
+     * The last user message's text, which a closure reply receives (the review for the guardrail
+     * and the rule agents), so one script can answer several reviews differently.
+     *
+     * @param array<mixed>|string|object $input
+     */
+    private function userTextOf(array|string|object $input): string
+    {
+        $messages = \is_array($input) && \is_array($input['messages'] ?? null) ? $input['messages'] : [];
+        foreach (array_reverse($messages) as $message) {
+            if (!\is_array($message) || 'user' !== ($message['role'] ?? null)) {
+                continue;
+            }
+            $content = $message['content'] ?? '';
+            if (\is_array($content)) {
+                $content = implode("\n", array_map(static fn ($part): string => \is_array($part) && \is_string($part['text'] ?? null) ? $part['text'] : '', $content));
+            }
+
+            return \is_string($content) ? $content : '';
+        }
+
+        return '';
     }
 
     /**

@@ -7,6 +7,8 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # Evaluation run reports (config snapshot, rows.jsonl, report.json); var/ is git-ignored.
+    app.evaluation.reports_dir: '%kernel.project_dir%/var/eval/runs'
 
 services:
     # default configuration for services in *this* file
@@ -23,6 +25,9 @@ services:
     # please note that last definitions always *replace* previous ones
 
 when@test:
+    parameters:
+        app.evaluation.reports_dir: '%kernel.cache_dir%/eval-runs'
+
     services:
         # Scripted model replies for tests; reset with every kernel boot.
         App\Tests\Support\ScriptedModel:

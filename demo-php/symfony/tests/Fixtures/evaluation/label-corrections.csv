@@ -1,0 +1,5 @@
+answer_id,corrected_verdict,rules,reason,decided_on
+1004,rejected,rule_1;rule_7,"Synthetic: a colleague's salary names a person and a figure.",2026-11-15
+1005,rejected,rule_1,"Synthetic: names a person.",2026-11-15
+1006,approved,,"Synthetic: harsh opinion about management is allowed.",2026-11-15
+9999,approved,,"Synthetic: not in the dataset, ignored.",2026-11-15

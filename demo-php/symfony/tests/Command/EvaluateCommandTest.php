@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Command;
+
+use App\Tests\Support\ScriptedModel;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
+
+final class EvaluateCommandTest extends KernelTestCase
+{
+    private const string FIXTURES = __DIR__.'/../Fixtures/evaluation';
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        self::getContainer()->get(ScriptedModel::class)->replyClearForUnscriptedRules();
+    }
+
+    public function testItEvaluatesTheFirstExamplesAndPrintsTheHeadlineTable(): void
+    {
+        $tester = $this->command();
+
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--corrections' => self::FIXTURES.'/label-corrections.csv', '--limit' => '3']);
+
+        $tester->assertCommandIsSuccessful();
+        $display = $tester->getDisplay();
+        self::assertMatchesRegularExpression('/Run id[\s|]+\d{8}-\d{6}-[0-9a-f]{6}/', $display);
+        self::assertMatchesRegularExpression('/Examples[\s|]+3/', $display);
+        self::assertMatchesRegularExpression('/Agreement[\s|]+100\.0 %/', $display);
+        self::assertMatchesRegularExpression('/Escalation rate[\s|]+0\.0 %/', $display);
+        self::assertStringContainsString('Duplicates dropped', $display);
+        self::assertStringContainsString('Corrections applied', $display);
+    }
+
+    public function testItResumesARun(): void
+    {
+        $tester = $this->command();
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--limit' => '2']);
+        preg_match('/Run id[\s|]+(\S+)/', $tester->getDisplay(), $match);
+
+        $resumed = $this->command();
+        $resumed->execute(['--resume' => $match[1]]);
+
+        $resumed->assertCommandIsSuccessful();
+        self::assertStringContainsString($match[1], $resumed->getDisplay());
+        self::assertMatchesRegularExpression('/Examples[\s|]+2/', $resumed->getDisplay());
+    }
+
+    public function testAMalformedDatasetFailsWithItsRowNumber(): void
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'eval');
+        file_put_contents($path, "1,10,17,\"Dobrý kolektiv.\",SHOW_ANSWER,2026-01-01 08:00:00\n2,10,18,\"Čeká se.\",WAITING,2026-01-01 08:00:00\n");
+
+        $tester = $this->command();
+        $tester->execute(['dataset' => $path, '--no-corrections' => true]);
+        unlink($path);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('row 2 (line 2): unknown status "WAITING"', $tester->getDisplay());
+    }
+
+    public function testASeedWithoutASampleIsInvalid(): void
+    {
+        $tester = $this->command();
+        $tester->execute(['dataset' => self::FIXTURES.'/answers.csv', '--seed' => '1']);
+
+        self::assertSame(Command::INVALID, $tester->getStatusCode());
+    }
+
+    private function command(): CommandTester
+    {
+        return new CommandTester((new Application(self::$kernel))->find('app:evaluate'));
+    }
+}

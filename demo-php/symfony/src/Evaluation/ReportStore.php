@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Evaluation;
+
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Serializer\Encoder\JsonEncode;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
+use Symfony\Component\Serializer\SerializerInterface;
+
+/**
+ * Evaluation run reports on disk, one directory per run under a git-ignored directory in `var/`:
+ * config.json (snapshot taken at the start), rows.jsonl (appended as each example finishes, so an
+ * interrupted run can resume) and report.json (config, metrics and rows, rewritten at the end).
+ */
+final readonly class ReportStore
+{
+    private const string CONFIG = 'config.json';
+    private const string ROWS = 'rows.jsonl';
+    private const string REPORT = 'report.json';
+
+    public function __construct(
+        #[Autowire(param: 'app.evaluation.reports_dir')]
+        private string $reportsDir,
+        private SerializerInterface $serializer,
+        private Filesystem $filesystem,
+    ) {
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    public function create(string $runId, array $config): string
+    {
+        $directory = $this->directory($runId);
+        if ($this->filesystem->exists($directory)) {
+            throw new EvaluationException(\sprintf('Evaluation run "%s" already exists.', $runId));
+        }
+        $this->filesystem->dumpFile($directory.'/'.self::CONFIG, $this->serializer->serialize($config, 'json', [JsonEncode::OPTIONS => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES]));
+        $this->filesystem->touch($directory.'/'.self::ROWS);
+
+        return $directory;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function config(string $runId): array
+    {
+        $path = $this->directory($runId).'/'.self::CONFIG;
+        if (!is_file($path)) {
+            throw new EvaluationException(\sprintf('Unknown evaluation run "%s" (no %s in %s).', $runId, self::CONFIG, $this->reportsDir));
+        }
+
+        /** @var array<string, mixed> */
+        return json_decode($this->filesystem->readFile($path), true, flags: \JSON_THROW_ON_ERROR);
+    }
+
+    public function appendRow(string $runId, EvaluationRow $row): void
+    {
+        $this->filesystem->appendToFile($this->directory($runId).'/'.self::ROWS, $this->serializer->serialize($row, 'json', [JsonEncode::OPTIONS => \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION])."\n");
+    }
+
+    /**
+     * Rows written so far. A line cut short by an interruption is skipped, so its example runs again.
+     *
+     * @return list<EvaluationRow>
+     */
+    public function rows(string $runId): array
+    {
+        $rows = [];
+        foreach (explode("\n", $this->filesystem->readFile($this->directory($runId).'/'.self::ROWS)) as $line) {
+            if ('' === trim($line) || !json_validate($line)) {
+                continue;
+            }
+            $rows[] = $this->serializer->deserialize($line, EvaluationRow::class, 'json');
+        }
+
+        return $rows;
+    }
+
+    public function writeReport(EvaluationReport $report): void
+    {
+        $this->filesystem->dumpFile($report->directory.'/'.self::REPORT, $this->serializer->serialize(
+            ['config' => $report->config, 'models' => $report->models, 'metrics' => $report->metrics, 'rows' => $report->rows],
+            'json',
+            [JsonEncode::OPTIONS => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION, AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
+        ));
+    }
+
+    public function directory(string $runId): string
+    {
+        if (1 !== preg_match('/^[\w-]+$/', $runId)) {
+            throw new EvaluationException(\sprintf('Invalid evaluation run id "%s".', $runId));
+        }
+
+        return $this->reportsDir.'/'.$runId;
+    }
+}
