@@ -20,11 +20,11 @@ use App\Moderation\Decision;
 final readonly class EvaluationMetrics
 {
     /**
-     * @param array<string, array<string, int>>                                                                        $confusionMatrix           human verdict => pipeline outcome (approved / rejected / escalated) => count
-     * @param array<string, array{labelled: int, flagged: int, truePositives: int, precision: ?float, recall: ?float}> $perRule                   only over examples whose corrected label names rules
-     * @param array<string, int>                                                                                       $rulesFiredOnHumanRejected rule => human-rejected examples it found violated; a diagnostic, not a score
-     * @param array<array-key, array{examples: int, humanApproved: int, humanRejected: int, falseRejections: int, missedViolations: int, agreement: ?float, falseRejectionRate: ?float, missedViolationRate: ?float}> $perQuestion     question id => false rejections and missed violations
-     * @param array<string, array{examples: int, humanApproved: int, humanRejected: int, falseRejections: int, missedViolations: int, agreement: ?float, falseRejectionRate: ?float, missedViolationRate: ?float}>    $perLengthBucket text length bucket (see LengthBucket) => the same breakdown
+     * @param array<string, array<string, int>>                                                                                                                                                                       $confusionMatrix           human verdict => pipeline outcome (approved / rejected / escalated) => count
+     * @param array<string, array{labelled: int, flagged: int, truePositives: int, precision: ?float, recall: ?float}>                                                                                                $perRule                   only over examples whose corrected label names rules
+     * @param array<string, int>                                                                                                                                                                                      $rulesFiredOnHumanRejected rule => human-rejected examples it found violated; a diagnostic, not a score
+     * @param array<array-key, array{examples: int, humanApproved: int, humanRejected: int, falseRejections: int, missedViolations: int, agreement: ?float, falseRejectionRate: ?float, missedViolationRate: ?float}> $perQuestion               question id => false rejections and missed violations
+     * @param array<array-key, array{examples: int, humanApproved: int, humanRejected: int, falseRejections: int, missedViolations: int, agreement: ?float, falseRejectionRate: ?float, missedViolationRate: ?float}> $perLengthBucket           text length bucket (see LengthBucket) => the same breakdown
      */
     public function __construct(
         public int $examples,
@@ -108,7 +108,7 @@ final readonly class EvaluationMetrics
      * False rejections and missed violations per group, because the overall rates hide where the
      * pipeline goes wrong (question 18 and short answers are the known hard cases).
      *
-     * @param list<EvaluationRow>            $scored
+     * @param list<EvaluationRow>             $scored
      * @param callable(EvaluationRow): string $group
      *
      * @return array<array-key, array{examples: int, humanApproved: int, humanRejected: int, falseRejections: int, missedViolations: int, agreement: ?float, falseRejectionRate: ?float, missedViolationRate: ?float}>

@@ -83,6 +83,28 @@ final class DatasetLoaderTest extends TestCase
         self::assertSame([], $dataset->correctedAnswerIds);
     }
 
+    public function testWindowsLineBreaksAByteOrderMarkAndAMissingFinalNewlineAreHandled(): void
+    {
+        $path = $this->tempCsv("\u{FEFF}1,10,17,\"Dobrý kolektiv.\",SHOW_ANSWER,2026-01-01 08:00:00\r\n2,10,18,\"První řádek.\r\nDruhý řádek.\",DISCARDED_NOT_APPROVED,2026-01-01 08:00:00\r\n3,11,17,\"Bez konce řádku.\",SHOW_ANSWER,2026-01-02 08:00:00");
+
+        $examples = $this->loader()->load($path)->examples;
+
+        self::assertSame(['1', '2', '3'], array_map(static fn ($e) => $e->answerId, $examples));
+        self::assertSame("První řádek.\nDruhý řádek.", $examples[1]->text);
+        self::assertSame(Decision::Rejected, $examples[1]->humanVerdict);
+        self::assertSame('2026-01-02 08:00:00', $examples[2]->answeredAt);
+    }
+
+    public function testRowNumbersCountRecordsAndLinesAfterWindowsLineBreaks(): void
+    {
+        $path = $this->tempCsv("1,10,17,\"Víc\r\nřádků\",SHOW_ANSWER,2026-01-01 08:00:00\r\n2,10,18,\"Čeká se.\",WAITING,2026-01-01 08:00:00\r\n");
+
+        $this->expectException(DatasetException::class);
+        $this->expectExceptionMessage('row 2 (line 3): unknown status "WAITING"');
+
+        $this->loader()->load($path);
+    }
+
     public function testARowWithTheWrongColumnCountFailsWithItsRowNumber(): void
     {
         $path = $this->tempCsv("1,10,17,\"Dobrý kolektiv.\",SHOW_ANSWER,2026-01-01 08:00:00\n2,10,18,\"Víc\nřádků\",SHOW_ANSWER,2026-01-01 08:00:00\n3,11,17,\"Chybí sloupec.\",SHOW_ANSWER\n");

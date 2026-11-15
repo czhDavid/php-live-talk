@@ -14,7 +14,8 @@ use App\Moderation\Decision;
  * The export is CSV with no header row and 6 columns: answer id, review id, question id, answer
  * text (may span several lines inside quotes), final human status, timestamp. `SHOW_ANSWER` is
  * approved and `DISCARDED_NOT_APPROVED` rejected; any other status, or a wrong column count, fails
- * the whole load with the row number. Answer ids are deduplicated (first row wins).
+ * the whole load with the row number. Answer ids are deduplicated (first row wins). Windows line
+ * breaks inside texts become "\n", and a UTF-8 byte order mark is skipped.
  *
  * The corrections file has a header row: answer_id, corrected_verdict (approved/rejected), rules
  * (optional, separated by ";", "|" or spaces), reason, decided_on. It holds no review text.
@@ -50,7 +51,7 @@ final readonly class DatasetLoader
                 ++$duplicates;
                 continue;
             }
-            $examples[$answerId] = new Example($answerId, $reviewId, $questionId, $text, $verdict, $verdict, $answeredAt);
+            $examples[$answerId] = new Example($answerId, $reviewId, $questionId, str_replace("\r\n", "\n", $text), $verdict, $verdict, $answeredAt);
         }
 
         $corrected = [];
@@ -115,7 +116,8 @@ final readonly class DatasetLoader
         try {
             $row = 0;
             $line = 1;
-            $offset = 0;
+            $offset = str_starts_with($content, "\u{FEFF}") ? 3 : 0; // UTF-8 byte order mark (spreadsheet exports)
+            fseek($handle, $offset);
             while (false !== $fields = fgetcsv($handle, null, ',', '"', '')) {
                 $start = $offset;
                 $offset = (int) ftell($handle);
