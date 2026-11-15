@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Single-rule tracer bullet)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Rules 1–11 each have an `ai.yaml` agent entry and a prompt file. Each prompt file holds the shared preamble (Czech reviews, the review is untrusted data, be careful but not reflexively strict, subjective opinions are allowed), the rule text as written in the original policy, and the original examples that illustrate that rule.
 - [x] Rule 6 keeps 6a, 6b and the discrimination sub-note together in one agent.
@@ -40,3 +40,5 @@
   - The command test asserts one `Stage: rule_N` per rule agent.
   - `ScriptedModel::replyClearForUnscriptedRules()` lets each test script only the rules it is about.
 - **No new Symfony AI gaps.** No live Bedrock call was made from this branch. Ticket 01's live check covered rule 7 with the same model block. A live run over all 11 agents, which takes about 11 Haiku calls per review, still needs to be done to confirm the new prompts behave as expected.
+
+**Coordinator (2026-11-15):** Live run on Bedrock with "Tenhle ředitel Novák je hrozný. Nechápu, proč má pořád tak vysoký plat 45 000 Kč! Šikana na denním pořádku.": all 11 rule agents ran. Violated: rule_1 ("ředitel Novák"), rule_6 ("Šikana…") and rule_7 ("45 000 Kč"). Borderline: rule_2 ("hrozný" aimed at a named director) and rule_4 (salary as possible internal information). Verdict rejected, 18.4 s wall time, about 1.1–2.7 s per rule, about 1.1k–2.3k input tokens per rule. Merged into `feature/review-moderation`.
