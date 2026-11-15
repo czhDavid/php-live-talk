@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use Symfony\AI\Platform\Exception\ServerException;
+use App\Controller\ShopController;
 use App\Tests\Support\ScriptedModel;
 use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
 use Symfony\AI\Platform\Message\MessageBag;
@@ -78,6 +79,32 @@ final class ShopControllerTest extends WebTestCase
             self::conversationOf($this->modelRequests[array_key_last($this->modelRequests)]),
             'the follow-up sends the earlier exchange to the model',
         );
+    }
+
+    public function testSuggestedPromptsAreSubmitButtonsOfTheChatForm(): void
+    {
+        $client = $this->client();
+
+        $crawler = $client->request('GET', '/shop/maya');
+
+        $buttons = $crawler->filter('form[name=chat] [data-test=suggested-prompts] button[type=submit]');
+        self::assertSame(\count(ShopController::SUGGESTED_PROMPTS), $buttons->count(), 'rendered by the Form component inside the chat form');
+        foreach ($buttons as $button) {
+            self::assertInstanceOf(\DOMElement::class, $button);
+            self::assertStringStartsWith('chat[', $button->getAttribute('name'));
+            self::assertTrue($button->hasAttribute('formnovalidate'), 'the browser must not block a prompt while the message field is empty');
+        }
+    }
+
+    public function testASuggestedPromptWinsOverTextTypedInTheMessageField(): void
+    {
+        $client = $this->client();
+        $this->model()->replyForAgent('shopping_assistant', 'The black v-neck in M.');
+        $crawler = $client->request('GET', '/shop/maya');
+
+        $this->submitAndFollow($client, $crawler->selectButton('Pick me a new t-shirt')->form(['chat[message]' => 'half-typed']));
+
+        self::assertSelectorTextSame('[data-test=turn] [data-test=user-message]', 'Maya: Pick me a new t-shirt');
     }
 
     public function testOnlyTheLatestTurnsToolTraceStartsOpen(): void

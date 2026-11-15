@@ -46,7 +46,10 @@ final class ShopController extends AbstractController
     {
         $current = $this->customerOr404($customer);
         $submission = new ChatSubmission();
-        $form = $this->createForm(ChatType::class, $submission, ['action' => $this->generateUrl('app_shop', ['customer' => $customer])]);
+        $form = $this->createForm(ChatType::class, $submission, [
+            'action' => $this->generateUrl('app_shop', ['customer' => $customer]),
+            'suggested_prompts' => self::SUGGESTED_PROMPTS,
+        ]);
         $form->handleRequest($request);
 
         $error = null;
@@ -73,7 +76,6 @@ final class ShopController extends AbstractController
             'memory' => $this->memory->memoryOf($current),
             'exchanges' => $this->conversations->exchangesOf($customer),
             'conversation_id' => $this->conversations->conversationIdOf($customer),
-            'suggested_prompts' => self::SUGGESTED_PROMPTS,
             'error' => $error,
         ], new Response(status: $status));
     }

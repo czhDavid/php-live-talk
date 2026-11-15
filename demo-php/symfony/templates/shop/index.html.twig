@@ -66,18 +66,15 @@
                 {{ form_start(form) }}
                     {{ form_row(form.message) }}
                     {{ form_widget(form.send) }}
-                {{ form_end(form) }}
 
-                <div class="samples" data-test="suggested-prompts">
-                    <span class="muted" style="font-size: .85rem">Try:</span>
-                    {# One tiny form per prompt: a click submits it, no JavaScript needed. #}
-                    {% for prompt in suggested_prompts %}
-                        <form method="post" action="{{ path('app_shop', {customer: customer.id}) }}" class="inline-form">
-                            <input type="hidden" name="{{ form.message.vars.full_name }}" value="{{ prompt }}">
-                            <button type="submit" class="sample">{{ prompt }}</button>
-                        </form>
-                    {% endfor %}
-                </div>
+                    <div class="samples" data-test="suggested-prompts">
+                        <span class="muted" style="font-size: .85rem">Try:</span>
+                        {# ChatType's prompt buttons: a click sends that prompt, no JavaScript needed. #}
+                        {% for child in form|filter(child => child.vars.name starts with 'prompt_') %}
+                            {{ form_widget(child) }}
+                        {% endfor %}
+                    </div>
+                {{ form_end(form) }}
 
                 <form method="post" action="{{ path('app_shop_new', {customer: customer.id}) }}" class="inline-form">
                     <button type="submit" class="button-secondary" data-test="new-conversation">New conversation</button>
