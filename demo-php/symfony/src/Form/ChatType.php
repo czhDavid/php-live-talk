@@ -34,12 +34,14 @@ final class ChatType extends AbstractType
 
         // One submit button per suggested prompt: a click sends that prompt as the message, no JavaScript
         // (formnovalidate: the browser must not block it while the message field is empty).
-        foreach ($options['suggested_prompts'] as $i => $prompt) {
+        /** @var list<string> $prompts */
+        $prompts = $options['suggested_prompts'];
+        foreach ($prompts as $i => $prompt) {
             $builder->add(self::PROMPT_PREFIX.$i, SubmitType::class, ['label' => $prompt, 'attr' => ['class' => 'sample', 'formnovalidate' => true]]);
         }
-        $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($options): void {
+        $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($prompts): void {
             $data = $event->getData();
-            foreach ($options['suggested_prompts'] as $i => $prompt) {
+            foreach ($prompts as $i => $prompt) {
                 if (\is_array($data) && isset($data[self::PROMPT_PREFIX.$i])) {
                     $event->setData(['message' => $prompt] + $data);
                 }

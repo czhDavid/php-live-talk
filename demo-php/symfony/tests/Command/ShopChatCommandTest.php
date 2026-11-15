@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
-use Symfony\AI\Platform\Exception\ServerException;
 use App\Tests\Support\ScriptedModel;
+use Symfony\AI\Platform\Exception\ServerException;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Result\ToolCallResult;

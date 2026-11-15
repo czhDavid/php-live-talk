@@ -48,7 +48,7 @@ final readonly class ShoppingAssistant
      * @throws UnknownCustomerException               when there is no customer with that id
      * @throws ConversationExpiredException           when the message store no longer holds that conversation (e.g. its TTL dropped it)
      * @throws ConversationOfAnotherCustomerException when another customer started that conversation
-     * @throws ShoppingAssistantException           when the conversation id is not one, or the model call or the agent run fails
+     * @throws ShoppingAssistantException             when the conversation id is not one, or the model call or the agent run fails
      */
     public function chat(string $customerId, string $message, ?string $conversationId = null): ChatTurn
     {
