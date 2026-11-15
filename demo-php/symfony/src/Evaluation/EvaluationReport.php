@@ -11,6 +11,7 @@ final readonly class EvaluationReport
      * @param array<string, mixed>        $config    the configuration snapshot taken when the run started
      * @param list<EvaluationRow>         $rows      in dataset order
      * @param array<string, list<string>> $models    model ids the provider reported, by stage (Symfony AI agents don't expose their configured model behind the debug decorator)
+     * @param list<array<string, mixed>>  $correctionCandidates short answers the pipeline disagrees on, for the user to review (see CorrectionCandidates)
      */
     public function __construct(
         public string $runId,
@@ -19,6 +20,7 @@ final readonly class EvaluationReport
         public EvaluationMetrics $metrics,
         public array $rows,
         public array $models = [],
+        public array $correctionCandidates = [],
     ) {
     }
 }

@@ -66,6 +66,65 @@ final class EvaluationTest extends KernelTestCase
         self::assertSame(1, $metrics->guardrailFalsePositives);
     }
 
+    public function testFalseRejectionsAndMissedViolationsAreBrokenDownPerQuestion(): void
+    {
+        $metrics = $this->evaluation()->run($this->fixtureRequest())->metrics;
+
+        // q17: 1001, 1004, 1007, 1008, 1010. FP 1007, 1008 of 4 approved; no FN of 1 rejected.
+        // q18: 1002, 1003, 1005, 1006, 1009. No FP of 3 approved; FN 1009 of 2 rejected.
+        self::assertEquals([
+            '17' => ['examples' => 5, 'humanApproved' => 4, 'humanRejected' => 1, 'falseRejections' => 2, 'missedViolations' => 0, 'agreement' => 0.6, 'falseRejectionRate' => 0.5, 'missedViolationRate' => 0.0],
+            '18' => ['examples' => 5, 'humanApproved' => 3, 'humanRejected' => 2, 'falseRejections' => 0, 'missedViolations' => 1, 'agreement' => 0.8, 'falseRejectionRate' => 0.0, 'missedViolationRate' => 0.5],
+        ], $metrics->perQuestion);
+    }
+
+    public function testFalseRejectionsAndMissedViolationsAreBrokenDownPerTextLengthBucket(): void
+    {
+        $metrics = $this->evaluation()->run($this->fixtureRequest())->metrics;
+
+        // Up to 30 characters: 1003, 1009 (FN). Over 150: 1010. Everything else in between,
+        // with FP 1007, 1008 of 5 approved.
+        self::assertEquals([
+            '0-30' => ['examples' => 2, 'humanApproved' => 1, 'humanRejected' => 1, 'falseRejections' => 0, 'missedViolations' => 1, 'agreement' => 0.5, 'falseRejectionRate' => 0.0, 'missedViolationRate' => 1.0],
+            '31-150' => ['examples' => 7, 'humanApproved' => 5, 'humanRejected' => 2, 'falseRejections' => 2, 'missedViolations' => 0, 'agreement' => 5 / 7, 'falseRejectionRate' => 0.4, 'missedViolationRate' => 0.0],
+            '151+' => ['examples' => 1, 'humanApproved' => 1, 'humanRejected' => 0, 'falseRejections' => 0, 'missedViolations' => 0, 'agreement' => 1.0, 'falseRejectionRate' => 0.0, 'missedViolationRate' => null],
+        ], $metrics->perLengthBucket);
+    }
+
+    public function testShortAnswersWhereThePipelineDisagreesAreListedAsCorrectionCandidates(): void
+    {
+        $report = $this->evaluation()->run($this->fixtureRequest());
+
+        // 1003 is short but agrees; 1007 and 1008 disagree but are not short.
+        $expected = [[
+            'answerId' => '1009',
+            'questionId' => '18',
+            'length' => 25,
+            'humanVerdict' => 'rejected',
+            'pipelineDecision' => 'approved',
+            'outcome' => 'escalated',
+            'violatedRules' => [],
+            'borderlineRules' => ['rule_6'],
+            'text' => 'Vedoucí skladu je hrozný.',
+        ]];
+        self::assertSame($expected, $report->correctionCandidates);
+        $saved = json_decode((string) file_get_contents($report->directory.'/report.json'), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame($expected, $saved['correctionCandidates']);
+        // Candidates are for the user to review: the label scored against is unchanged.
+        self::assertSame(Decision::Rejected, $this->rowsById($report->rows)['1009']->humanVerdict);
+    }
+
+    public function testAnAnswerWhoseLabelWasAlreadyCorrectedIsNoCandidate(): void
+    {
+        $corrections = (string) tempnam(sys_get_temp_dir(), 'eval');
+        file_put_contents($corrections, "answer_id,corrected_verdict,rules,reason,decided_on\n1009,rejected,,\"Synthetic: reviewed, the label stands.\",2026-11-15\n");
+
+        $report = $this->evaluation()->run(new EvaluationRequest(self::FIXTURES.'/answers.csv', $corrections));
+        unlink($corrections);
+
+        self::assertSame([], $report->correctionCandidates);
+    }
+
     public function testPerRuleMetricsUseOnlyCorrectedLabelsThatNameRules(): void
     {
         $metrics = $this->evaluation()->run($this->fixtureRequest())->metrics;

@@ -129,7 +129,7 @@ final readonly class Evaluation
             }
         }
 
-        $report = new EvaluationReport($runId, $directory, $config, EvaluationMetrics::fromRows($rows), $rows, $models);
+        $report = new EvaluationReport($runId, $directory, $config, EvaluationMetrics::fromRows($rows), $rows, $models, CorrectionCandidates::fromRows($rows));
         $this->reports->writeReport($report);
 
         return $report;

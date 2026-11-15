@@ -84,7 +84,7 @@ final readonly class ReportStore
     public function writeReport(EvaluationReport $report): void
     {
         $this->filesystem->dumpFile($report->directory.'/'.self::REPORT, $this->serializer->serialize(
-            ['config' => $report->config, 'models' => $report->models, 'metrics' => $report->metrics, 'rows' => $report->rows],
+            ['config' => $report->config, 'models' => $report->models, 'metrics' => $report->metrics, 'correctionCandidates' => $report->correctionCandidates, 'rows' => $report->rows],
             'json',
             [JsonEncode::OPTIONS => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION, AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
         ));
