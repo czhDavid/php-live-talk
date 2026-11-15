@@ -7,8 +7,13 @@ namespace App\Moderation\HumanReview;
 use App\Moderation\BorderlineRule;
 use App\Moderation\Decision;
 use App\Moderation\EscalationReason;
+use App\Moderation\FinalPassAgreement;
+use App\Moderation\FinalPassReview;
+use App\Moderation\Guardrail\GuardrailFinding;
+use App\Moderation\Guardrail\GuardrailOutcome;
 use App\Moderation\ModerationOutcome;
 use App\Moderation\RuleViolation;
+use App\Moderation\Stage;
 use App\Moderation\TraceEntry;
 
 /**
@@ -37,5 +42,33 @@ final readonly class PendingReview implements ModerationOutcome
         public array $trace,
         public \DateTimeImmutable $createdAt,
     ) {
+    }
+
+    /**
+     * Why the final pass disagreed, when its disagreement escalated this review.
+     */
+    public function finalPassDisagreement(): ?string
+    {
+        foreach ($this->trace as $entry) {
+            if ($entry->output instanceof FinalPassReview && FinalPassAgreement::Disagree === $entry->output->agreement) {
+                return $entry->output->reason;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The guardrail agent's finding when it was unsure whether the review is an injection attempt.
+     */
+    public function suspiciousGuardrailFinding(): ?GuardrailFinding
+    {
+        foreach ($this->trace as $entry) {
+            if (Stage::Guardrail->value === $entry->stage && $entry->output instanceof GuardrailFinding && GuardrailOutcome::Suspicious === $entry->output->outcome) {
+                return $entry->output;
+            }
+        }
+
+        return null;
     }
 }

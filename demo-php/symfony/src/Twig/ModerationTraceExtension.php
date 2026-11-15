@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace App\Twig;
 
+use App\Evaluation\Outcome;
+use App\Moderation\Decision;
+use App\Moderation\FinalPassAgreement;
+use App\Moderation\Guardrail\GuardrailOutcome;
+use App\Moderation\RuleOutcome;
+use App\Moderation\Stage;
+use App\Moderation\StageDecision;
+use App\Moderation\StageKind;
 use App\Moderation\TraceEntry;
 use Twig\Attribute\AsTwigFilter;
 use Twig\Attribute\AsTwigFunction;
@@ -16,10 +24,11 @@ use Twig\Attribute\AsTwigFunction;
  */
 final class ModerationTraceExtension
 {
+    /** Decision badge colours, by the enums the decisions come from. Anything else is neutral. */
     private const array TONES = [
-        'ok' => ['clear', 'clean', 'approved', 'agree', 'empty', 'not_empty'],
-        'warn' => ['borderline', 'suspicious', 'pending', 'waiting', 'waiting_for_human', 'escalated'],
-        'bad' => ['violated', 'injection', 'rejected', 'disagree', 'blocked'],
+        'ok' => [RuleOutcome::Clear, GuardrailOutcome::Clean, Decision::Approved, FinalPassAgreement::Agree, StageDecision::Empty, StageDecision::NotEmpty, Outcome::Approved],
+        'warn' => [RuleOutcome::Borderline, GuardrailOutcome::Suspicious, StageDecision::Waiting, Outcome::Escalated],
+        'bad' => [RuleOutcome::Violated, GuardrailOutcome::Injection, Decision::Rejected, FinalPassAgreement::Disagree, Outcome::Rejected],
     ];
 
     /**
@@ -37,7 +46,7 @@ final class ModerationTraceExtension
         foreach ($trace as $entry) {
             $kind = $this->stageKind($entry->stage);
             $last = array_key_last($steps);
-            if ('rule' === $kind && null !== $last && 'rule' === $steps[$last]['kind']) {
+            if (StageKind::Rule->value === $kind && null !== $last && StageKind::Rule->value === $steps[$last]['kind']) {
                 $steps[$last]['entries'][] = $entry;
                 continue;
             }
@@ -48,19 +57,12 @@ final class ModerationTraceExtension
     }
 
     /**
-     * Styling hint for a stage name: guardrail, shortcut, rule, human, final, or the generic "stage".
+     * Styling hint for a stage name: a StageKind value (guardrail, shortcut, rule, human, final, or the generic "stage").
      */
     #[AsTwigFunction('stage_kind')]
     public function stageKind(string $stage): string
     {
-        return match (true) {
-            str_starts_with($stage, 'rule') => 'rule',
-            str_contains($stage, 'guardrail'), str_contains($stage, 'injection') => 'guardrail',
-            str_contains($stage, 'empty') => 'shortcut',
-            str_contains($stage, 'human') => 'human',
-            str_contains($stage, 'final') => 'final',
-            default => 'stage',
-        };
+        return Stage::kindOf($stage)->value;
     }
 
     /**
@@ -71,8 +73,10 @@ final class ModerationTraceExtension
     {
         $decision = strtolower($decision);
         foreach (self::TONES as $tone => $decisions) {
-            if (\in_array($decision, $decisions, true)) {
-                return $tone;
+            foreach ($decisions as $case) {
+                if ($case->value === $decision) {
+                    return $tone;
+                }
             }
         }
 

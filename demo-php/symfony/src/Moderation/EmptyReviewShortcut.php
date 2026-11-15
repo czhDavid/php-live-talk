@@ -11,10 +11,6 @@ namespace App\Moderation;
  */
 final readonly class EmptyReviewShortcut
 {
-    public const string STAGE = 'empty_review';
-    public const string EMPTY = 'empty';
-    public const string NOT_EMPTY = 'not_empty';
-
     private const string NO_OPINION = '/^(?:'
         .'|nic|ničím|s ničím|ne|nevím|x|žádné|žádný|žádná|bez komentáře|bez připomínek|není co dodat|nemám co dodat'
         .'|nevybavuji si|nevzpomínám si|nepamatuji si|nepamatuju si'
@@ -30,13 +26,12 @@ final readonly class EmptyReviewShortcut
         $normalized = mb_strtolower(trim((string) preg_replace(['/[\p{P}\p{S}]+/u', '/\s+/u'], ['', ' '], $review)));
         $empty = 1 === preg_match(self::NO_OPINION, $normalized);
 
-        return new TraceEntry(
-            stage: self::STAGE,
-            inputSummary: TraceEntry::summarize($review),
-            output: new EmptyReviewFinding($empty, $empty ? 'The review is empty or states no opinion.' : 'The review has content to check.'),
-            decision: $empty ? self::EMPTY : self::NOT_EMPTY,
-            durationMs: (hrtime(true) - $start) / 1e6,
-            tokenUsage: null,
+        return TraceEntry::record(
+            Stage::EmptyReview->value,
+            TraceEntry::summarize($review),
+            new EmptyReviewFinding($empty, $empty ? 'The review is empty or states no opinion.' : 'The review has content to check.'),
+            ($empty ? StageDecision::Empty : StageDecision::NotEmpty)->value,
+            $start,
         );
     }
 }

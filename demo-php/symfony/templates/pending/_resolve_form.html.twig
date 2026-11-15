@@ -28,7 +28,7 @@
             {% endfor %}
             {% do form.rules.setRendered %}
         {% else %}
-            <p class="muted">This review has no rule-by-rule decision{{ pending.reason.value == 'guardrail_suspicious' ? ': the rule checks did not run' }}. Approve or reject it as a whole.</p>
+            <p class="muted">This review has no rule-by-rule decision{{ pending.reason is same as(enum('App\\Moderation\\EscalationReason').GuardrailSuspicious) ? ': the rule checks did not run' }}. Approve or reject it as a whole.</p>
         {% endif %}
         {{ form_row(form.note) }}
         <div class="row">

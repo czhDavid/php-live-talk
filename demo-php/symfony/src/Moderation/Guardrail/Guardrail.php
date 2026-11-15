@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Moderation\Guardrail;
 
 use App\Moderation\ModerationException;
+use App\Moderation\Stage;
 use App\Moderation\TraceEntry;
 use Symfony\AI\Agent\AgentInterface;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
-use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
+use Symfony\AI\Platform\Result\ResultInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -23,9 +24,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class Guardrail
 {
-    public const string INJECTION_CHECK_STAGE = 'injection_check';
-    public const string AGENT_STAGE = 'guardrail';
-
     public function __construct(
         private InjectionPatternProcessor $patterns,
         #[Autowire(service: 'ai.agent.guardrail')]
@@ -45,7 +43,7 @@ final readonly class Guardrail
             ? new GuardrailFinding(GuardrailOutcome::Clean, '', 'No blatant injection marker.')
             : new GuardrailFinding(GuardrailOutcome::Injection, $evidence, 'Matched a blatant injection pattern.');
 
-        return self::entry(self::INJECTION_CHECK_STAGE, $review, $finding, $start, null);
+        return self::entry(Stage::InjectionCheck, $review, $finding, $start);
     }
 
     /**
@@ -61,23 +59,15 @@ final readonly class Guardrail
                 ['response_format' => GuardrailFinding::class],
             );
             $finding = $execution->asObject(GuardrailFinding::class);
-            $tokenUsage = $execution->getMetadata()->get('token_usage');
         } catch (\Throwable $e) {
             throw new ModerationException(\sprintf('Guardrail check failed: %s', $e->getMessage()), previous: $e);
         }
 
-        return self::entry(self::AGENT_STAGE, $review, $finding, $start, $tokenUsage instanceof TokenUsageInterface ? $tokenUsage : null);
+        return self::entry(Stage::Guardrail, $review, $finding, $start, $execution);
     }
 
-    private static function entry(string $stage, string $review, GuardrailFinding $finding, int $start, ?TokenUsageInterface $tokenUsage): TraceEntry
+    private static function entry(Stage $stage, string $review, GuardrailFinding $finding, int $start, ?ResultInterface $result = null): TraceEntry
     {
-        return new TraceEntry(
-            stage: $stage,
-            inputSummary: TraceEntry::summarize($review),
-            output: $finding,
-            decision: $finding->outcome->value,
-            durationMs: (hrtime(true) - $start) / 1e6,
-            tokenUsage: $tokenUsage,
-        );
+        return TraceEntry::record($stage->value, TraceEntry::summarize($review), $finding, $finding->outcome->value, $start, $result);
     }
 }

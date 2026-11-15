@@ -64,13 +64,11 @@ final class ModerationOutput
             ['Question' => $pending->question],
             ['Review' => $pending->review],
         );
-        foreach ($pending->trace as $entry) {
-            if ($entry->output instanceof FinalPassReview && FinalPassAgreement::Disagree === $entry->output->agreement) {
-                $io->text(\sprintf('Final pass disagreed: %s', $entry->output->reason));
-            }
-            if ('guardrail' === $entry->stage && 'suspicious' === $entry->decision) {
-                $io->text(\sprintf('Guardrail suspicious: %s', (string) json_encode($entry->output, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES)));
-            }
+        if (null !== $disagreement = $pending->finalPassDisagreement()) {
+            $io->text(\sprintf('Final pass disagreed: %s', $disagreement));
+        }
+        if (null !== $suspicious = $pending->suspiciousGuardrailFinding()) {
+            $io->text(\sprintf('Guardrail suspicious: %s', (string) json_encode($suspicious, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES)));
         }
         foreach ($pending->violations as $violation) {
             $io->text(\sprintf('Violated %s: "%s" (%s)', $violation->ruleId, $violation->evidence, $violation->reason));

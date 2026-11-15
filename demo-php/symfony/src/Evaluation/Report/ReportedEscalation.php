@@ -6,6 +6,8 @@ namespace App\Evaluation\Report;
 
 use App\Moderation\Decision;
 use App\Moderation\EscalationReason;
+use App\Moderation\FinalPassAgreement;
+use App\Moderation\Stage;
 use App\Moderation\TraceEntry;
 
 /**
@@ -26,5 +28,21 @@ final readonly class ReportedEscalation
         public array $borderline,
         public array $trace,
     ) {
+    }
+
+    /**
+     * Why the final pass disagreed, when its disagreement escalated this example.
+     */
+    public function finalPassDisagreement(): ?string
+    {
+        foreach ($this->trace as $entry) {
+            if (Stage::FinalPass->value === $entry->stage && FinalPassAgreement::Disagree->value === $entry->decision) {
+                $reason = get_object_vars($entry->output)['reason'] ?? null;
+
+                return \is_string($reason) ? $reason : '';
+            }
+        }
+
+        return null;
     }
 }

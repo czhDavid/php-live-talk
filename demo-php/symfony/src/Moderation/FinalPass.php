@@ -14,7 +14,6 @@ use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\Role;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Result\ToolCallResult;
-use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -27,9 +26,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class FinalPass
 {
-    public const string STAGE = 'final_pass';
-    public const string HUMAN_REVIEW_STAGE = 'human_review';
-
     public function __construct(
         #[Autowire(service: 'ai.agent.final_pass')]
         private AgentInterface $agent,
@@ -97,15 +93,14 @@ final readonly class FinalPass
         }
 
         $question = $toolCall->getArguments()['question'] ?? null;
-        $tokenUsage = $execution->getMetadata()->get('token_usage');
 
-        return [$messages, new TraceEntry(
-            stage: self::HUMAN_REVIEW_STAGE,
-            inputSummary: \sprintf('%s | %s', TraceEntry::summarize($review), $reason->value),
-            output: new HumanReviewRequest($reason, \is_string($question) && '' !== trim($question) ? $question : $why, $pausedBy),
-            decision: 'waiting',
-            durationMs: (hrtime(true) - $start) / 1e6,
-            tokenUsage: $tokenUsage instanceof TokenUsageInterface ? $tokenUsage : null,
+        return [$messages, TraceEntry::record(
+            Stage::HumanReview->value,
+            \sprintf('%s | %s', TraceEntry::summarize($review), $reason->value),
+            new HumanReviewRequest($reason, \is_string($question) && '' !== trim($question) ? $question : $why, $pausedBy),
+            StageDecision::Waiting->value,
+            $start,
+            $execution,
         )];
     }
 
@@ -176,18 +171,10 @@ final readonly class FinalPass
     {
         try {
             $finalPass = $execution->asObject(FinalPassReview::class);
-            $tokenUsage = $execution->getMetadata()->get('token_usage');
         } catch (\Throwable $e) {
             throw ModerationException::fromAgentFailure('Final pass', $e);
         }
 
-        return [$finalPass, new TraceEntry(
-            stage: self::STAGE,
-            inputSummary: $inputSummary,
-            output: $finalPass,
-            decision: $finalPass->agreement->value,
-            durationMs: (hrtime(true) - $start) / 1e6,
-            tokenUsage: $tokenUsage instanceof TokenUsageInterface ? $tokenUsage : null,
-        )];
+        return [$finalPass, TraceEntry::record(Stage::FinalPass->value, $inputSummary, $finalPass, $finalPass->agreement->value, $start, $execution)];
     }
 }

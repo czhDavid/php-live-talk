@@ -16,7 +16,6 @@ use Symfony\AI\Agent\AgentInterface;
 use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
-use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -36,8 +35,6 @@ use Symfony\Component\Workflow\WorkflowInterface;
  */
 final readonly class ReviewModerator
 {
-    private const string RULE_AGENT_PREFIX = 'rule_';
-
     /**
      * @param ServiceLocator<AgentInterface> $agents every `ai.agent` from ai.yaml, by agent name
      */
@@ -169,13 +166,12 @@ final readonly class ReviewModerator
             $run = ModerationRun::awaitingHuman();
             $this->workflow->apply($run, 'resume');
             $trace = $pending->trace;
-            $trace[] = new TraceEntry(
-                stage: FinalPass::HUMAN_REVIEW_STAGE,
-                inputSummary: \sprintf('%s | %s', TraceEntry::summarize($pending->review), $pending->reason->value),
-                output: $decision,
-                decision: $outcome->value,
-                durationMs: 0.0,
-                tokenUsage: null,
+            $trace[] = TraceEntry::record(
+                Stage::HumanReview->value,
+                \sprintf('%s | %s', TraceEntry::summarize($pending->review), $pending->reason->value),
+                $decision,
+                $outcome->value,
+                hrtime(true),
             );
 
             // The final pass judges the human's decision; disagreement stays in the trace and is not applied.
@@ -306,7 +302,7 @@ final readonly class ReviewModerator
         }
 
         $trace[] = $entry = $this->emptyReviewShortcut->check($review);
-        if (EmptyReviewShortcut::EMPTY === $entry->decision) {
+        if (StageDecision::Empty->value === $entry->decision) {
             return new Verdict(Decision::Approved, [], [], DecidedBy::EmptyReviewShortcut, $trace);
         }
 
@@ -331,7 +327,7 @@ final readonly class ReviewModerator
     {
         $names = array_values(array_filter(
             array_keys($this->agents->getProvidedServices()),
-            static fn (string $name): bool => str_starts_with($name, self::RULE_AGENT_PREFIX),
+            static fn (string $name): bool => Stage::isRule($name),
         ));
         natsort($names);
 
@@ -353,7 +349,6 @@ final readonly class ReviewModerator
                 ['response_format' => RuleFinding::class],
             );
             $finding = $execution->asObject(RuleFinding::class);
-            $tokenUsage = $execution->getMetadata()->get('token_usage');
         } catch (\Throwable $e) {
             throw ModerationException::fromAgentFailure($label, $e);
         }
@@ -362,13 +357,6 @@ final readonly class ReviewModerator
             throw new ModerationException(\sprintf('%s returned a finding for another rule.', $label));
         }
 
-        return [$finding, new TraceEntry(
-            stage: $ruleId,
-            inputSummary: TraceEntry::summarize($review),
-            output: $finding,
-            decision: $finding->outcome->value,
-            durationMs: (hrtime(true) - $start) / 1e6,
-            tokenUsage: $tokenUsage instanceof TokenUsageInterface ? $tokenUsage : null,
-        )];
+        return [$finding, TraceEntry::record($ruleId, TraceEntry::summarize($review), $finding, $finding->outcome->value, $start, $execution)];
     }
 }
