@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 (Human review: pause and resume)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A dataset loader reads JSONL and CSV: id, review text, human verdict, and optionally the rules applied and a note. A malformed row fails the load with its row number. *(Deviation: CSV in the real export format only, rules come from the corrections file; see Comments.)*
 - [x] The dataset and reports directories are git-ignored.
@@ -31,3 +31,5 @@
 - **Live smoke (`--limit 2` on the real export):** credentials worked without a prompt. 2 examples, 0 errors, 45,265 input / 2,016 output tokens, about 18–20 s per answer. Both answers disagreed with the humans: one missed violation and one false rejection (rule_11). Two examples are not a measurement. Models seen: haiku-5-5 for the guardrail and rules, sonnet-5-5 for the final pass.
 - **New Symfony AI gap (small):** the agent's configured model isn't readable through `AgentInterface`. `Agent::getModel()` exists, but in debug the service is the `TraceableAgent` decorator, which doesn't expose it. The snapshot therefore records the `ai.yaml` hash, and the report records the model ids the provider returned per stage (from `TokenUsage::getModel()`, filled by `BedrockTokenUsageListener`). The scripted test model returns none.
 - **Not done here (ticket 09/11):** record/replay, cost and latency percentiles, run compare, per-question and per-length breakdowns, stratified sampling, correction-candidate listing.
+
+**Coordinator (2026-11-15):** Merged into `feature/review-moderation`. 125 tests green on the integration branch. The real export parses to 997 examples (815 approved / 182 rejected after the 402940 correction). The implementer's 2-example live smoke run is accepted. Dropping JSONL is accepted, because the real export is CSV.
