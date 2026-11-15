@@ -77,6 +77,17 @@ final class ScriptedModel
     }
 
     /**
+     * Scripts a tool-calling agent: each model call of the agent takes the next reply, e.g. a
+     * ToolCallResult per tool round and a final string answer. Running out of replies fails the call.
+     */
+    public function replyInSequenceForAgent(string $agentId, string|ResultInterface ...$replies): void
+    {
+        $this->replyForAgent($agentId, static function () use (&$replies, $agentId): string|ResultInterface {
+            return array_shift($replies) ?? throw new \LogicException(\sprintf('No scripted reply left for "%s".', $agentId));
+        });
+    }
+
+    /**
      * @return list<string> every called agent id, in call order (rules and the guardrail)
      */
     public function calledAgents(): array

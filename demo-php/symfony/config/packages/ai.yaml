@@ -120,6 +120,28 @@ ai:
             prompt:
                 file: '%kernel.project_dir%/config/prompts/rule_11.md'
 
+        # Shopping assistant (second demo): a conversational agent that calls tools. Haiku 5.5 for cost
+        # and speed, with thinking disabled so the reply is a plain text part (ShoppingAssistant also
+        # copes with a thinking + text reply through asText()). The tools are listed explicitly:
+        # `tools: true` would also pick up every other #[AsTool] service. With the fault-tolerant
+        # toolbox a failing tool call (e.g. a value outside an enum) becomes a tool result the model
+        # can react to. `max_tool_calls` caps tool *rounds* per call (one model reply may hold several
+        # tool calls); beyond it the run throws MaxIterationsExceededException.
+        shopping_assistant:
+            platform: ai.platform.bedrock.default
+            model:
+                name: claude-haiku-5-5
+                options:
+                    max_tokens: 1024
+                    thinking: { type: disabled }
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/shopping_assistant.md'
+            tools:
+                - 'App\Shopping\Tool\SearchCatalog'
+                - 'App\Shopping\Tool\CheckStock'
+            fault_tolerant_toolbox: true
+            max_tool_calls: 10
+
     # Paused moderation runs (pending reviews): the final pass's message bag, ending in the unanswered
     # `ask_human` tool call. ReviewModerator saves and loads it itself rather than through an agent's
     # `message_store:`, so the evaluation can pass an in-memory store and automatic final passes
