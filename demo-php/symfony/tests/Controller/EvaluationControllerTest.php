@@ -104,10 +104,13 @@ final class EvaluationControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         $cost = $crawler->filter('[data-test=cost]')->text();
-        self::assertStringContainsString('estimatedCostUsd', $cost);
-        self::assertStringContainsString('0.0425', $cost);
-        self::assertStringContainsString('p95Ms', $cost);
-        self::assertStringContainsString('2410', $cost);
+        self::assertSelectorTextContains('[data-cost=estimatedCostUsd]', '$0.0425');
+        self::assertSelectorTextContains('[data-cost=tokens]', '15 600 / 3 900');
+        self::assertSelectorTextContains('[data-latency=p95Ms]', '2.4 s');
+        self::assertSame(
+            ['eu.anthropic.claude-haiku-5-5', '120', '14 400', '3 600', '$0.0036'],
+            $crawler->filter('[data-test=cost-per-model] tbody tr')->first()->filter('th, td')->each(static fn ($c): string => $c->text()),
+        );
         self::assertStringNotContainsString('Not in this run', $cost);
         // examples, human approved / rejected, false rejections, missed violations, agreement, both rates
         self::assertSame(

@@ -4,7 +4,7 @@
 
 **Blocked by:** 08 (Evaluation core)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The evaluation command has `live`, `record` and `replay` modes, using the platform's recording support (`RecordingProvider` / `Cassette`), not a custom recorder.
 - [x] Replay makes no live model calls. Replay when the prompts have changed is detected and refused with a clear message.
@@ -25,3 +25,5 @@
 - **Commands:** `bin/console app:evaluate … --record` and `bin/console app:evaluate --replay=<recorded run id>` (replay accepts no other options). The headline table adds Mode, Estimated cost and Latency p50 / p95. `bin/console app:evaluate:compare <base> <candidate>` takes a run id, a run directory or a `report.json`. It lists the examples whose outcome changed (an escalation counts with its provisional decision), the ids found in only one run, and the deltas of the headline metrics (in pp), cost and latency.
 - **Tests:** `RunCostTest` (hand-calculated cost, unpriced models, nearest-rank percentiles). `RecordReplayTest` goes through the real Symfony AI Bedrock platform over HTTP, with the test-only `FakeBedrock` endpoint built on ScriptedModel and `SwitchablePlatform` (the mock platform stays the default). It covers: replay makes zero live calls with identical outcomes, tokens and cost; changed prompts are refused; a tampered request signature stops the run loudly; a stratified sample replays the same examples. Also `EvaluateCommandTest` (record then replay, replay of a live run fails, replay with other options is invalid), `CompareRunsCommandTest` (changed example 1004 and the agreement/recall deltas, report paths, unknown run) and a report-keys test in `EvaluationTest`. `.env.test` has static fake AWS keys so that record mode signs requests to FakeBedrock without touching any credential source.
 - **Live round trip not done:** `aws-vault exec alma/career-atmoskop-dev -- …` blocked waiting for input (even `printenv`), so I aborted it as instructed. To run it by hand: `aws-vault exec alma/career-atmoskop-dev -- bin/console app:evaluate --limit 2 --record`, then `bin/console app:evaluate --replay=<run id>` without aws-vault (replay needs no credentials).
+
+**Coordinator (2026-11-15):** Live round trip done against Bedrock. `app:evaluate --limit 2 --record` (run `20261115-175822-742488`): 51,068 tokens, $0.0304, p50 17.5 s, two cassettes written. `app:evaluate --replay=20261115-175822-742488` with all AWS env vars unset and IMDS disabled (run `20261115-175913-e4b46d`): 0 errors, identical metrics, tokens and cost, latency 36 ms / 1112 ms (labelled replay). `app:evaluate:compare` of the two: 0 of 2 examples changed, all metric deltas zero. Recording uses `CassetteHttpClient` instead of `RecordingProvider` (accepted deviation, see above). Merged into `feature/review-moderation`.

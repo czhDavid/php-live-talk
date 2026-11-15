@@ -29,7 +29,7 @@ final readonly class SavedRun
      * correction candidates), by the keys that may hold them. A run without them says so.
      */
     public const array OPTIONAL_SECTIONS = [
-        'cost' => ['tokens', 'cost', 'estimatedCost', 'latency'],
+        'cost' => ['cost', 'latency'],
         'breakdowns' => ['perQuestion', 'perLengthBucket', 'perLength'],
         'correctionCandidates' => ['correctionCandidates'],
     ];

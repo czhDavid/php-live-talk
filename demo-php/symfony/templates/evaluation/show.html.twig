@@ -142,7 +142,7 @@
             {% if cost is empty %}
                 {{ _self.not_in_run('ticket 09') }}
             {% else %}
-                <div class="cost-grid">{% for key, value in cost %}<div class="card stack" data-cost="{{ key }}"><h3>{{ key }}</h3>{{ report.value(value) }}</div>{% endfor %}</div>
+                {{ include('evaluation/_cost.html.twig', {section: cost, config: run.config}) }}
             {% endif %}
         </section>
 

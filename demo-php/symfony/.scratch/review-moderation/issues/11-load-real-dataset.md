@@ -4,7 +4,7 @@
 
 **Blocked by:** 08 (Evaluation core)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The loader reads the headerless CSV with the column mapping in the spec, including answer texts that span several lines. The human verdict comes from col 4: `SHOW_ANSWER` means approved and `DISCARDED_NOT_APPROVED` means rejected. Any other status fails with the row number.
 - [x] Answer ids are deduplicated (one id appears 4 times in this export), and the dropped count is reported. A wrong column count fails with the row number.
@@ -13,7 +13,7 @@
 - [x] The export has no per-rule labels, so the report shows which rule agents fired on human-rejected answers as a diagnostic, not a score.
 - [x] Disagreements on short answers are listed as correction *candidates* for the user to review. Nothing is corrected automatically.
 - [x] A loader test uses a small synthetic fixture in the same 6-column format (never real rows), including a multi-line text, a duplicate id and an unknown status.
-- [ ] A first live sampled run (stratified by human verdict, about 50 answers, fixed seed) goes through `aws-vault exec alma/career-atmoskop-dev -- …`, in record mode once ticket 09 has landed. Its headline metrics are shared with the user. *(Not done here: the coordinator runs it after ticket 09 lands; see Comments.)*
+- [x] A first live sampled run (stratified by human verdict, about 50 answers, fixed seed) goes through `aws-vault exec alma/career-atmoskop-dev -- …`, in record mode once ticket 09 has landed. Its headline metrics are shared with the user. *(Done by the coordinator; see Comments.)*
 
 ## Comments
 
@@ -28,3 +28,12 @@
 - **Real export check (loader only, no model calls):** 1,000 rows → 997 examples, 3 duplicates dropped, 1 correction applied (402940). After corrections: 815 approved / 182 rejected; q17 493 / 46, q18 322 / 136; length 0-30 206 / 10, 31-150 437 / 61, 151+ 172 / 111. No `\r` left in any text.
 - **Fixture change:** in `answers.csv`, 1009 is now a short text ("Vedoucí skladu je hrozný.", still a missed violation) and 1010 a long one (over 150 characters, same trigger), so the buckets and the candidate listing have something to show. Ticket 08's expected numbers are unchanged.
 - **Live sampled run: not done here.** Planned command once ticket 09's record mode is in: `aws-vault exec alma/career-atmoskop-dev -- bin/console app:evaluate --sample 50 --seed 1 --stratify` plus 09's record option.
+
+**Coordinator (2026-11-15):** First live sampled run: `aws-vault exec alma/career-atmoskop-dev -- bin/console app:evaluate --sample 50 --seed 1 --stratify --record` → run `20261115-175920-1135b1`, 50 answers (41 approved / 9 rejected), 0 errors, $0.44 at list prices ($0.0089 per answer), p50 17.2 s / p95 19.5 s per answer.
+- Agreement 90.0 %, rejection precision 83.3 %, recall 55.6 %, F1 66.7 %.
+- False-rejection rate 2.4 % (1 of 41), missed-violation rate 44.4 % (4 of 9, counting escalations by their provisional decision).
+- Escalation rate 32.0 % (16 of 50). Automatic accuracy 97.1 % of 34. No guardrail false positives.
+- Confusion matrix: human approved → 31 approved / 0 rejected / 10 escalated; human rejected → 1 approved / 2 rejected / 6 escalated.
+- 1 correction candidate: 403965, a 12-character answer naming a role (human rejected, pipeline escalated with rule_1/rule_9 borderline). Not applied.
+
+Shared with the user.

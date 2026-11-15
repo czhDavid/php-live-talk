@@ -1,0 +1,46 @@
+{# Cost and latency of a run, in the report shape of ticket 09 (`cost` and `latency`). #}
+{% set cost = section.cost ?? {} %}
+{% set latency = section.latency ?? {} %}
+{% set replay = (config.mode ?? null) == 'replay' %}
+<dl class="metric-grid">
+    {% if cost.estimatedCostUsd is defined %}
+        <div class="card metric" data-cost="estimatedCostUsd"><dt>Estimated cost</dt><dd class="metric-value">${{ cost.estimatedCostUsd|number_format(4) }}</dd></div>
+    {% endif %}
+    {% if cost.costPerExampleUsd is defined %}
+        <div class="card metric" data-cost="costPerExampleUsd"><dt>Per answer</dt><dd class="metric-value">${{ cost.costPerExampleUsd|number_format(4) }}</dd></div>
+    {% endif %}
+    {% if cost.promptTokens is defined %}
+        <div class="card metric" data-cost="tokens"><dt>Tokens in / out</dt><dd class="metric-value"><span class="nowrap">{{ cost.promptTokens|number_format(0, '.', ' ') }}</span> / <span class="nowrap">{{ (cost.completionTokens ?? 0)|number_format(0, '.', ' ') }}</span></dd></div>
+    {% endif %}
+    {% for key, label in {p50Ms: 'Latency p50', p95Ms: 'Latency p95', maxMs: 'Latency max'} %}
+        {% if latency[key] is defined %}
+            <div class="card metric" data-latency="{{ key }}"><dt>{{ label }}{% if replay %} (replay){% endif %}</dt><dd class="metric-value">{{ (latency[key] / 1000)|number_format(1) }} s</dd></div>
+        {% endif %}
+    {% endfor %}
+</dl>
+{% if replay %}
+    <p class="muted">This run replayed a recording, so its latency measures the replay, not the model. The cost is what the recorded calls cost.</p>
+{% else %}
+    <p class="muted">Cost is estimated from the token usage Symfony AI reports and the per-model prices in configuration (USD per million tokens). Latency is per answer, over {{ latency.examples ?? '?' }} answers.</p>
+{% endif %}
+{% if (cost.perModel ?? []) is not empty %}
+    <div class="table-scroll">
+        <table class="data-table" data-test="cost-per-model">
+            <thead><tr><th scope="col">model</th><th scope="col">calls</th><th scope="col">tokens in</th><th scope="col">tokens out</th><th scope="col">cost</th></tr></thead>
+            <tbody>
+                {% for model, usage in cost.perModel %}
+                    <tr>
+                        <th scope="row"><code>{{ model }}</code></th>
+                        <td>{{ (usage.calls ?? 0)|number_format(0, '.', ' ') }}</td>
+                        <td>{{ (usage.promptTokens ?? 0)|number_format(0, '.', ' ') }}</td>
+                        <td>{{ (usage.completionTokens ?? 0)|number_format(0, '.', ' ') }}</td>
+                        <td>{{ usage.costUsd is defined and usage.costUsd is not null ? '$' ~ usage.costUsd|number_format(4) : 'no price' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}
+{% if (cost.unpricedModels ?? []) is not empty %}
+    <p class="banner tone-warn">No price configured for {{ cost.unpricedModels|join(', ') }}; their tokens are left out of the cost.</p>
+{% endif %}

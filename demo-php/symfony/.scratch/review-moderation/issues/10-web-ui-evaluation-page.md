@@ -4,7 +4,7 @@
 
 **Blocked by:** 06 (Web UI: moderate page), 08 (Evaluation core)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The page lists saved run reports, newest first, with their configuration snapshot.
 - [x] A run's detail view shows headline metrics, the confusion matrix and per-rule metrics. When ticket 09 has landed, it also shows cost and latency. *(Rendered from the report when present; see Comments.)*
@@ -32,3 +32,9 @@
 
   Full suite: 150 tests green. `lint:container`, `lint:twig`, php-cs-fixer and phpstan are clean.
 - **Real data:** review texts reach the page only from the git-ignored `var/eval/runs`. Nothing real is committed.
+
+**Coordinator (2026-11-15):** Checked with agent-browser against the real runs (the 50-answer recorded run `20261115-175920-1135b1` and the replay `20261115-175913-e4b46d`), at 1280 px and 390 px. Two fixes:
+- The generic cost card drew `cost.perModel` as a nested table inside a `<dd>`. A grid item defaults to `min-width: auto`, so the `<dd>` grew to fit the table instead of letting `.table-scroll` scroll. At 390 px the page was 744 px wide, and at desktop the table spilled under the latency card. `dl.fields` now uses `minmax(0, 1fr)` and `min-width: 0` on `dd`.
+- Now that ticket 09 has fixed the report shape, cost and latency get their own partial (`evaluation/_cost.html.twig`): metric cards for estimated cost, cost per answer, tokens in/out and latency p50/p95/max in seconds (labelled "(replay)" on a replay run), plus a per-model table and an unpriced-models warning. The guessed `tokens` and `estimatedCost` keys were dropped from `OPTIONAL_SECTIONS`, and the page test asserts the new cards and the per-model row.
+
+After the fixes, every evaluation page has `scrollWidth` 390 at phone width. 172 tests green. Merged into `feature/review-moderation`.
