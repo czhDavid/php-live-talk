@@ -17,29 +17,23 @@ use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 #[AsAlias(Catalog::class)]
 final class InMemoryCatalog implements Catalog
 {
-    private const array PRICE_IN_CENTS = [
-        'v_neck' => 2490,
-        'classic_crew' => 1990,
-    ];
-
     /**
-     * Stock per cut and color, by size XS, S, M, L, XL, XXL. A 0 is a deliberately sold-out variant.
+     * Stock per cut and color, by size in Size::cases() order (XS, S, M, L, XL, XXL), ordered by cut and
+     * color. A 0 is a deliberately sold-out variant.
+     *
+     * @var list<array{Cut, Color, list<int>}>
      */
     private const array STOCK = [
-        'v_neck' => [
-            'black' => [4, 9, 12, 10, 6, 3],
-            'white' => [0, 5, 8, 9, 4, 2],
-            'navy' => [3, 6, 7, 8, 5, 2],
-            'grey' => [2, 4, 6, 5, 3, 1],
-            'green' => [2, 3, 0, 4, 2, 1],
-        ],
-        'classic_crew' => [
-            'black' => [5, 10, 14, 12, 8, 0],
-            'white' => [3, 8, 11, 0, 5, 2],
-            'navy' => [4, 7, 9, 11, 6, 3],
-            'grey' => [2, 6, 8, 7, 4, 2],
-            'green' => [1, 4, 5, 6, 3, 1],
-        ],
+        [Cut::VNeck, Color::Black, [4, 9, 12, 10, 6, 3]],
+        [Cut::VNeck, Color::White, [0, 5, 8, 9, 4, 2]],
+        [Cut::VNeck, Color::Navy, [3, 6, 7, 8, 5, 2]],
+        [Cut::VNeck, Color::Grey, [2, 4, 6, 5, 3, 1]],
+        [Cut::VNeck, Color::Green, [2, 3, 0, 4, 2, 1]],
+        [Cut::ClassicCrew, Color::Black, [5, 10, 14, 12, 8, 0]],
+        [Cut::ClassicCrew, Color::White, [3, 8, 11, 0, 5, 2]],
+        [Cut::ClassicCrew, Color::Navy, [4, 7, 9, 11, 6, 3]],
+        [Cut::ClassicCrew, Color::Grey, [2, 6, 8, 7, 4, 2]],
+        [Cut::ClassicCrew, Color::Green, [1, 4, 5, 6, 3, 1]],
     ];
 
     /** @var list<Variant> */
@@ -48,11 +42,9 @@ final class InMemoryCatalog implements Catalog
     public function __construct()
     {
         $variants = [];
-        foreach (Cut::cases() as $cut) {
-            foreach (Color::cases() as $color) {
-                foreach (Size::cases() as $i => $size) {
-                    $variants[] = new Variant($cut, $color, $size, new Price(self::PRICE_IN_CENTS[$cut->value]), self::STOCK[$cut->value][$color->value][$i]);
-                }
+        foreach (self::STOCK as [$cut, $color, $stockBySize]) {
+            foreach (Size::cases() as $i => $size) {
+                $variants[] = new Variant($cut, $color, $size, self::priceOf($cut), $stockBySize[$i]);
             }
         }
         $this->variants = $variants;
@@ -75,5 +67,13 @@ final class InMemoryCatalog implements Catalog
         }
 
         throw new \LogicException(\sprintf('The catalog has no %s %s in %s.', $color->value, $cut->value, $size->value));
+    }
+
+    private static function priceOf(Cut $cut): Price
+    {
+        return match ($cut) {
+            Cut::VNeck => new Price(2490),
+            Cut::ClassicCrew => new Price(1990),
+        };
     }
 }
