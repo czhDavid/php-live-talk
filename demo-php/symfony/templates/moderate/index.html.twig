@@ -1,0 +1,147 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Moderate a review{% endblock %}
+
+{% set stage_titles = {
+    guardrail: 'Guardrail',
+    rule: 'Rule checks',
+    human: 'Human review',
+    final: 'Final pass',
+} %}
+{% set stage_labels = {
+    guardrail: [['gap', 'Fills a gap: guardrail = plain ai.agent + input processor']],
+    rule: [['ai', 'Symfony AI: ai.agent per rule'], ['ai', 'structured output + Validator']],
+    human: [['ai', 'Symfony AI: paused Execution (WaitingForInput)'], ['gap', 'Fills a gap: pending index']],
+    final: [['ai', 'Symfony AI: ai.agent + structured output']],
+} %}
+
+{% block body %}
+<div class="stack">
+    <section class="stack">
+        <div>
+            <h1>Moderate a review</h1>
+            <p class="muted">Paste a review or pick a sample, then watch it move through the pipeline.</p>
+        </div>
+        <div class="legend" aria-label="Legend">
+            <span><span class="tag tag-ai">Symfony AI</span> framework building block</span>
+            <span><span class="tag tag-gap">Fills a gap</span> app code where Symfony AI has nothing</span>
+            <span><span class="tag tag-app">App</span> plain Symfony / domain code</span>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="submit-heading">
+        <div class="row spread" style="margin-bottom: 10px">
+            <h2 id="submit-heading">Review</h2>
+            <span class="tag tag-app">App: Symfony Form + Validator</span>
+        </div>
+        {{ form_start(form, {action: path('app_moderate')}) }}
+            {{ form_row(form.text) }}
+            {{ form_widget(form.moderate) }}
+        {{ form_end(form) }}
+
+        {% if samples is not empty %}
+            <div class="samples" data-test="samples">
+                <span class="muted" style="font-size: .85rem">Samples:</span>
+                {% for key, sample in samples %}
+                    <a class="sample{{ sample.injection ? ' is-injection' }}" href="{{ path('app_moderate', {sample: key}) }}" title="{{ sample.text }}&#10;&#10;Expected: {{ sample.expected }}">{{ sample.label }}</a>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </section>
+
+    {% if error %}
+        <div class="banner banner-error" role="alert" data-test="error">
+            Moderation failed, so the review was not approved: {{ error }}
+        </div>
+    {% endif %}
+
+    {% if outcome %}
+        {% set steps = outcome.trace|trace_timeline %}
+        {% set is_verdict = outcome.decision is defined %}
+        {% set blocked_by_guardrail = is_verdict and outcome.decidedBy.value == 'guardrail' %}
+        {% set early_exit = not is_verdict or blocked_by_guardrail %}
+        {% set kinds = steps|map(s => s.kind) %}
+        {% set stop_kind = early_exit ? (kinds|last ?: 'input') : 'verdict' %}
+        {% set stop_label = not is_verdict ? 'Waiting for human' : (blocked_by_guardrail ? 'Blocked by guardrail' : null) %}
+
+        <section class="stack" aria-labelledby="trace-heading">
+            <div class="row spread">
+                <h2 id="trace-heading">Moderation trace</h2>
+                <div class="row">
+                    <span class="tag tag-gap">Fills a gap: fixed pipeline (ReviewModerator)</span>
+                    {% if app.debug %}
+                        <a class="tag tag-ai" data-test="profiler-link" href="{{ path('_profiler', {token: 'latest', panel: 'ai'}) }}" target="_blank" rel="noopener">Symfony AI profiler panel: every model call &rarr;</a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <ol class="pipeline" aria-label="Pipeline stages">
+                {% for kind, title in {input: 'Input', guardrail: 'Guardrail', rule: 'Rule checks', human: 'Human review', final: 'Final pass', verdict: 'Verdict'} %}
+                    {% set reached = kind == 'input' or kind in kinds or (kind == 'verdict' and is_verdict) %}
+                    <li class="{{ reached ? 'is-reached' }}{{ kind == stop_kind ? ' is-stop' }}">{{ title }}</li>
+                    {% if not loop.last %}<li class="arrow" aria-hidden="true">&rarr;</li>{% endif %}
+                {% endfor %}
+            </ol>
+
+            <ol class="timeline">
+                <li class="step kind-input" data-test="input">
+                    <div class="step-head">
+                        <h3>Input</h3>
+                        <span class="tag tag-app">App: Symfony Form + Validator</span>
+                    </div>
+                    <div class="card">
+                        <p class="review-text">{{ review }}</p>
+                        <div class="meta"><span>{{ review|length }} characters</span></div>
+                    </div>
+                </li>
+
+                {% for step in steps %}
+                    {% set is_stop = early_exit and loop.last %}
+                    <li class="step kind-{{ step.kind }}{{ is_stop ? ' is-stop' }}">
+                        <div class="step-head">
+                            <h3>
+                                {%- if step.kind == 'stage' -%}
+                                    {{ step.entries[0].stage|replace({'_': ' '})|capitalize }}
+                                {%- else -%}
+                                    {{ stage_titles[step.kind] }}
+                                {%- endif -%}
+                                {%- if step.kind == 'rule' %} <span class="muted">({{ step.entries|length }} {{ step.entries|length == 1 ? 'agent' : 'agents' }})</span>{% endif -%}
+                            </h3>
+                            {% for label in stage_labels[step.kind] ?? [] %}
+                                <span class="tag tag-{{ label[0] }}">{{ label[1] }}</span>
+                            {% endfor %}
+                            {% if is_stop and stop_label %}<span class="stop-flag" data-test="stop">{{ stop_label }}</span>{% endif %}
+                        </div>
+                        <div class="cards">
+                            {% for entry in step.entries %}
+                                {{ include('moderate/_stage_card.html.twig', {entry: entry}) }}
+                            {% endfor %}
+                        </div>
+                    </li>
+                {% endfor %}
+
+                {% if is_verdict %}
+                    <li class="step kind-verdict{{ not early_exit ? ' is-stop' }}">
+                        <div class="step-head">
+                            <h3>Verdict</h3>
+                            <span class="tag tag-app">App: assembled in code, the model can't rewrite it</span>
+                            {% if blocked_by_guardrail %}<span class="stop-flag">Blocked by guardrail</span>{% endif %}
+                        </div>
+                        {{ include('moderate/_verdict.html.twig', {verdict: outcome}) }}
+                    </li>
+                {% else %}
+                    <li class="step kind-human is-stop">
+                        <div class="step-head">
+                            <h3>Waiting for human</h3>
+                            <span class="stop-flag" data-test="stop">Waiting for human</span>
+                        </div>
+                        <div class="card" data-test="pending">
+                            <p class="reason">The run is paused until a human moderator decides.{% if outcome.id is defined %} Pending review <code>{{ outcome.id }}</code>.{% endif %}</p>
+                        </div>
+                    </li>
+                {% endif %}
+            </ol>
+        </section>
+    {% endif %}
+</div>
+{% endblock %}
