@@ -63,8 +63,9 @@ final readonly class ShoppingAssistant
             : MessageBag::forId(self::conversationUid($conversationId), $userMessage);
         $stored = $this->conversations->load($input->getId());
         if (null !== $conversationId && 0 === \count($stored)) {
-            // Otherwise the message store would quietly restart the "continued" conversation from scratch
-            // while the caller still shows its earlier turns.
+            // Fills a Symfony AI gap (1.0.0-BETA1): load() returns an empty bag for an id it doesn't hold,
+            // so the agent would quietly restart the "continued" conversation from scratch while the
+            // caller still shows its earlier turns.
             throw ConversationExpiredException::withId($conversationId);
         }
         $this->assertOwnedBy($customerId, $stored);
@@ -109,11 +110,12 @@ final readonly class ShoppingAssistant
     }
 
     /**
-     * The agent's message store saves the turn's user message before the run and the conversation after
-     * every tool round, so a run that fails partway (platform error, too many tool rounds) would leave
-     * messages the caller never saw. Puts the conversation back as it was before the turn: gone for a new
-     * one, the earlier messages for a continued one. Deleted first, because the store refuses to save a
-     * bag that doesn't continue the stored one.
+     * Fills a Symfony AI gap (1.0.0-BETA1): the agent's message store saves the turn's user message
+     * before the run and the conversation after every tool round, and nothing undoes that when the run
+     * fails partway (platform error, too many tool rounds), leaving messages the caller never saw. Puts
+     * the conversation back as it was before the turn: gone for a new one, the earlier messages for a
+     * continued one. Deleted first, because the store refuses to save a bag that doesn't continue the
+     * stored one.
      */
     private function restore(MessageBag $stored): void
     {
