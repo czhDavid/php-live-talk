@@ -10,6 +10,7 @@ use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;
+use Symfony\AI\Platform\Tool\Tool;
 
 /**
  * Scripted replies for Symfony AI's MockPlatformFactory (wired as the Bedrock platform in the
@@ -32,8 +33,18 @@ final class ScriptedModel
 
     private string $askHumanQuestion = 'Is the borderline text a violation?';
 
+    private bool $ignoreAskHuman = false;
+
     /**
-     * What the final pass asks the human moderator when it is forced to call ask_human.
+     * The final pass answers with its scripted reply instead of calling ask_human.
+     */
+    public function ignoreAskHuman(): void
+    {
+        $this->ignoreAskHuman = true;
+    }
+
+    /**
+     * What the final pass asks the human moderator when it calls ask_human.
      */
     public function askHumanWith(string $question): void
     {
@@ -90,8 +101,10 @@ final class ScriptedModel
         $ruleId = $this->ruleIdOf($input);
         $this->calledRules[] = $ruleId;
 
-        // A forced ask_human call (the pause) is answered like Claude does: with the tool call.
-        if ('ask_human' === ($options['tool_choice']['name'] ?? null)) {
+        // Offered ask_human (the pause), the final pass calls it, unless a test makes it ignore the tool.
+        // On resume the tool is offered again with tool_choice "none", and the final pass answers.
+        $offered = array_map(static fn ($tool) => $tool instanceof Tool ? $tool->getName() : ($tool['function']['name'] ?? $tool['name'] ?? null), $options['tools'] ?? []);
+        if (\in_array('ask_human', $offered, true) && 'none' !== ($options['tool_choice']['type'] ?? null) && !$this->ignoreAskHuman) {
             $result = new ToolCallResult([new ToolCall('toolu_'.\count($this->calledRules), 'ask_human', ['question' => $this->askHumanQuestion])]);
             $result->getMetadata()->add('token_usage', new TokenUsage(promptTokens: 200, completionTokens: 40));
 

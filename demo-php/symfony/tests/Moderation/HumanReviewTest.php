@@ -12,6 +12,7 @@ use App\Moderation\EscalationReason;
 use App\Moderation\HumanReview\HumanDecision;
 use App\Moderation\HumanReview\HumanReviewRequest;
 use App\Moderation\HumanReview\HumanRuleDecision;
+use App\Moderation\HumanReview\PausedBy;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\HumanReview\PendingReviewException;
 use App\Moderation\ReviewModerator;
@@ -55,7 +56,7 @@ final class HumanReviewTest extends KernelTestCase
         self::assertSame([], $this->moderator()->pendingReviews());
     }
 
-    public function testTheRunPausesOnAnUnansweredAskHumanCallForcedOnTheFinalPass(): void
+    public function testTheRunPausesOnTheFinalPasssUnansweredAskHumanCall(): void
     {
         $this->model()->replyForRule('rule_7', self::BORDERLINE_SALARY);
         $this->model()->askHumanWith('Is "kolem čtyřiceti" a concrete salary figure?');
@@ -63,14 +64,35 @@ final class HumanReviewTest extends KernelTestCase
         $pending = $this->pendingFor('Plat kolem čtyřiceti, ale kolektiv super.');
 
         $call = $this->finalPassCalls()[0];
-        self::assertSame(['type' => 'tool', 'name' => 'ask_human'], $call['options']['tool_choice']);
+        // Bedrock rejects a forced tool_choice ("tool"/"any") for Sonnet 5.5, so the call is "auto"
+        // with an explicit instruction in the message.
+        self::assertSame(['type' => 'auto'], $call['options']['tool_choice']);
         self::assertSame(['ask_human'], array_map(static fn (Tool $tool) => $tool->getName(), $call['options']['tools']));
+        self::assertStringContainsString('Call the `ask_human` tool now', (string) $call['input']->getUserMessage()?->asText());
         self::assertSame('Is "kolem čtyřiceti" a concrete salary figure?', $pending->question);
         $pause = $pending->trace[array_key_last($pending->trace)];
         self::assertSame('human_review', $pause->stage);
         self::assertSame('waiting', $pause->decision);
-        self::assertEquals(new HumanReviewRequest(EscalationReason::BorderlineFinding, 'Is "kolem čtyřiceti" a concrete salary figure?'), $pause->output);
+        self::assertEquals(new HumanReviewRequest(EscalationReason::BorderlineFinding, 'Is "kolem čtyřiceti" a concrete salary figure?', PausedBy::FinalPassAgent), $pause->output);
         self::assertSame(200, $pause->tokenUsage?->getPromptTokens());
+    }
+
+    public function testWhenTheFinalPassAnswersInsteadOfAskingThePipelinePausesTheRunItself(): void
+    {
+        $this->model()->replyForRule('rule_7', self::BORDERLINE_SALARY);
+        $this->model()->ignoreAskHuman();
+
+        $pending = $this->pendingFor('Plat kolem čtyřiceti, ale kolektiv super.');
+
+        $pause = $pending->trace[array_key_last($pending->trace)];
+        self::assertInstanceOf(HumanReviewRequest::class, $pause->output);
+        self::assertSame(PausedBy::Pipeline, $pause->output->pausedBy);
+        self::assertStringContainsString('rule_7', $pending->question);
+
+        $verdict = $this->moderator()->resolve($pending->id, HumanDecision::approve());
+
+        self::assertSame(Decision::Approved, $verdict->decision);
+        self::assertSame(DecidedBy::Human, $verdict->decidedBy);
     }
 
     public function testAHumanMarkingTheBorderlineRuleViolatedRejectsTheReview(): void

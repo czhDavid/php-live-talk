@@ -6,11 +6,14 @@ namespace App\Moderation;
 
 use App\Moderation\HumanReview\AskHuman;
 use App\Moderation\HumanReview\HumanReviewRequest;
+use App\Moderation\HumanReview\PausedBy;
 use Symfony\AI\Agent\AgentInterface;
 use Symfony\AI\Agent\Execution\ExecutionInterface;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\Role;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -51,42 +54,55 @@ final readonly class FinalPass
     }
 
     /**
-     * Pauses the run for a human moderator: the final pass must call `ask_human`, and the call is
-     * left unanswered. The returned message bag (ending in that tool call) is what gets saved.
+     * Pauses the run for a human moderator: the final pass calls `ask_human`, and the call is left
+     * unanswered. The returned message bag (ending in that tool call) is what gets saved.
+     *
+     * The app has already decided to escalate, so the pause must not depend on the model. A forced
+     * `tool_choice` would guarantee the call, but Bedrock rejects "tool" and "any" for Sonnet 5.5
+     * ("not supported for this model", with any thinking setting). So the call uses "auto" with an
+     * explicit instruction, and if the final pass answers anyway, the pipeline appends the
+     * `ask_human` call itself (PausedBy::Pipeline). Resuming is the same either way.
      *
      * @param list<RuleFinding> $findings empty when the rule checks did not run
-     * @param string            $why      why a human is needed, for the final pass's question
+     * @param string            $why      why a human is needed; also the question if the pipeline has to ask
      *
      * @return array{MessageBag, TraceEntry}
      */
     public function askHuman(string $review, Decision $provisional, array $findings, EscalationReason $reason, string $why): array
     {
         $start = hrtime(true);
-        $input = self::input($review, $provisional, $findings)."\n\n## Why a human moderator is needed\n".$why;
-        $execution = $this->call(new MessageBag(Message::ofUser($input)), [
+        $input = new MessageBag(Message::ofUser(\sprintf(
+            "%s\n\n## Why a human moderator is needed\n%s\n\nCall the `ask_human` tool now. Don't answer yourself.",
+            self::input($review, $provisional, $findings),
+            $why,
+        )));
+        $execution = $this->call($input, [
             'tools' => [AskHuman::tool()],
-            // The app has already decided to escalate, so the pause must not depend on the model.
-            'tool_choice' => ['type' => 'tool', 'name' => AskHuman::NAME],
+            'tool_choice' => ['type' => 'auto'],
         ]);
 
         try {
             $execution->getResult();
-            if (!$execution->isSuspended()) {
-                throw new ModerationException(\sprintf('Final pass did not call "%s" (execution status: %s).', AskHuman::NAME, $execution->getStatus()->value));
+            $pending = $execution->isSuspended() ? $execution->getPendingToolCalls()[0] : null;
+            if (null !== $pending && AskHuman::NAME === $pending->getName()) {
+                [$toolCall, $messages, $pausedBy] = [$pending, $execution->getMessages(), PausedBy::FinalPassAgent];
+            } else {
+                // Fallback: the final pass answered (or called something else), so pause at pipeline level.
+                $toolCall = new ToolCall('ask_human_'.$input->getId()->toBase58(), AskHuman::NAME, ['question' => $why]);
+                $messages = $input->with(Message::ofAssistant(new ToolCallResult([$toolCall])));
+                $pausedBy = PausedBy::Pipeline;
             }
-            $toolCall = $execution->getPendingToolCalls()[0];
-            $messages = $execution->getMessages();
         } catch (\Throwable $e) {
             throw ModerationException::fromAgentFailure('Final pass (asking a human)', $e);
         }
 
-        $question = $toolCall->getArguments()['question'] ?? '';
+        $question = $toolCall->getArguments()['question'] ?? null;
         $tokenUsage = $execution->getMetadata()->get('token_usage');
 
         return [$messages, new TraceEntry(
             stage: self::HUMAN_REVIEW_STAGE,
             inputSummary: \sprintf('%s | %s', TraceEntry::summarize($review), $reason->value),
-            output: new HumanReviewRequest($reason, \is_string($question) ? $question : ''),
+            output: new HumanReviewRequest($reason, \is_string($question) && '' !== trim($question) ? $question : $why, $pausedBy),
             decision: 'waiting',
             durationMs: (hrtime(true) - $start) / 1e6,
             tokenUsage: $tokenUsage instanceof TokenUsageInterface ? $tokenUsage : null,
