@@ -85,6 +85,10 @@ final class PendingReviewsControllerTest extends WebTestCase
         self::assertSelectorTextContains('[data-test=verdict]', 'rejected');
         self::assertSelectorTextContains('[data-test=verdict]', 'human');
         self::assertSelectorTextContains('[data-test=verdict]', 'violated by human');
+        // A rule the human marked violated is listed once, as a violation tagged "violated by human".
+        self::assertCount(1, $crawler->filter('[data-test=verdict] li')->reduce(static fn ($li): bool => str_contains($li->text(), 'rule_7')));
+        self::assertStringContainsString('violated by human', $crawler->filter('[data-test=verdict-violations]')->text());
+        self::assertSelectorNotExists('[data-test=verdict-borderline]');
         $humanDecision = $crawler->filter('.step.kind-human [data-stage=human_review]')->last()->text();
         self::assertStringContainsString('violated', $humanDecision);
         self::assertStringContainsString('Close enough to a real figure.', $humanDecision);
