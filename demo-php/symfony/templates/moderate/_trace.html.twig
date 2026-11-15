@@ -109,7 +109,7 @@
                 <div class="card" data-test="pending">
                     <p class="reason">The run is paused until a human moderator decides.{% if outcome.id is defined %} Pending review <code>{{ outcome.id }}</code>.{% endif %}</p>
                     {% if outcome.question is defined and outcome.question %}
-                        <p class="muted">Final pass asks: <q>{{ outcome.question }}</q></p>
+                        <p class="muted">{{ outcome.provisionalDecision ?? null ? 'Final pass asks' : 'Question for the moderator' }}: <q>{{ outcome.question }}</q></p>
                     {% endif %}
                     {% if outcome.id is defined and resolve_form is not defined %}
                         <p class="row" data-test="resolve-link">

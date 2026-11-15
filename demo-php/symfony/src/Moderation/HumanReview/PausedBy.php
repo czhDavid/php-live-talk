@@ -16,4 +16,9 @@ enum PausedBy: string
      * (the documented fallback: Bedrock rejects a forced tool_choice for Sonnet 5.5). Resuming works the same.
      */
     case Pipeline = 'pipeline';
+    /**
+     * The guardrail was unsure whether the review is an injection attempt, so the pipeline paused
+     * before any policy agent saw the text: no model call, nothing in the message store.
+     */
+    case Guardrail = 'guardrail';
 }

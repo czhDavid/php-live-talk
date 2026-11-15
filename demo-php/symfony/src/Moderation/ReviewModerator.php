@@ -8,7 +8,9 @@ use App\Moderation\Guardrail\Guardrail;
 use App\Moderation\Guardrail\GuardrailFinding;
 use App\Moderation\Guardrail\GuardrailOutcome;
 use App\Moderation\HumanReview\HumanDecision;
+use App\Moderation\HumanReview\HumanReviewRequest;
 use App\Moderation\HumanReview\HumanRuleDecision;
+use App\Moderation\HumanReview\PausedBy;
 use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\HumanReview\PendingReviewException;
 use App\Moderation\HumanReview\PendingReviewIndex;
@@ -74,50 +76,35 @@ final readonly class ReviewModerator
             // An uncertain injection verdict goes to a human before any policy agent sees the text.
             $this->workflow->apply($run, 'escalate_suspicious');
 
-            return $this->pause($review, EscalationReason::GuardrailSuspicious, Decision::Rejected, [], [], [], $trace, \sprintf(
-                'The injection guardrail is unsure whether this review is an injection attempt, so no rule checks ran. Evidence: "%s". Reason: %s Ask the moderator to approve or reject the review as a whole.',
-                $early->evidence,
-                $early->reason,
-            ));
+            return $this->pauseSuspicious($review, $early, $trace);
         }
 
         $this->workflow->apply($run, 'check_rules');
         $findings = [];
-        $violations = [];
-        $borderline = [];
-
         foreach ($this->ruleAgentNames() as $ruleId) {
-            [$finding, $entry] = $this->checkRule($ruleId, $review);
-            $trace[] = $entry;
-            $findings[] = $finding;
-
-            match ($finding->outcome) {
-                RuleOutcome::Violated => $violations[] = new RuleViolation($ruleId, $finding->evidence, $finding->reason),
-                RuleOutcome::Borderline => $borderline[] = new BorderlineRule($ruleId, $finding->evidence, $finding->reason, BorderlineResolution::NotReviewed),
-                RuleOutcome::Clear => null,
-            };
+            [$findings[], $trace[]] = $this->checkRule($ruleId, $review);
         }
-
-        $provisional = [] === $violations ? Decision::Approved : Decision::Rejected;
+        $checks = RuleChecks::fromFindings($findings);
+        $provisional = $checks->provisionalDecision();
 
         // A borderline finding never approves or rejects silently: the run pauses at the final pass.
-        if ([] !== $borderline) {
+        if ([] !== $checks->borderline) {
             $this->workflow->apply($run, 'escalate_borderline');
 
-            return $this->pause($review, EscalationReason::BorderlineFinding, $provisional, $findings, $violations, $borderline, $trace, \sprintf(
+            return $this->pause($review, EscalationReason::BorderlineFinding, $checks, $trace, \sprintf(
                 'Rule findings are borderline: %s. Ask the moderator to mark each of them as violated or clear.',
-                implode(', ', array_map(static fn (BorderlineRule $rule): string => $rule->ruleId, $borderline)),
+                implode(', ', array_map(static fn (BorderlineRule $rule): string => $rule->ruleId, $checks->borderline)),
             ));
         }
 
         $this->workflow->apply($run, 'run_final_pass');
-        [$finalPass, $trace[]] = $this->finalPass->review($review, $provisional, $findings);
+        [$finalPass, $trace[]] = $this->finalPass->review($review, $provisional, $checks->findings);
 
         // On the automatic path the final pass can't flip the decision; disagreement escalates, once.
         if (FinalPassAgreement::Disagree === $finalPass->agreement) {
             $this->workflow->apply($run, 'escalate_disagreement');
 
-            return $this->pause($review, EscalationReason::FinalPassDisagreed, $provisional, $findings, $violations, $borderline, $trace, \sprintf(
+            return $this->pause($review, EscalationReason::FinalPassDisagreed, $checks, $trace, \sprintf(
                 'You disagreed with the provisional decision: %s Ask the moderator to approve or reject the review as a whole.',
                 $finalPass->reason,
             ));
@@ -126,7 +113,7 @@ final readonly class ReviewModerator
         $this->workflow->apply($run, 'decide');
 
         // Assembled in code from the findings, so no model can rewrite the decision.
-        return new Verdict($provisional, $violations, [], DecidedBy::Agents, $trace);
+        return new Verdict($provisional, $checks->violations, [], DecidedBy::Agents, $trace);
     }
 
     /**
@@ -144,6 +131,9 @@ final readonly class ReviewModerator
      * @throws PendingReviewException when the review is unknown, already resolved, being resolved
      *                                right now, or the decision doesn't fit it
      * @throws ModerationException    when the final pass fails; the review then stays pending
+     *
+     * A suspicious review is decided with no final pass (recorded as skipped in the trace), so the
+     * text the guardrail was unsure about never reaches a policy agent
      */
     public function resolve(string $id, HumanDecision $decision): Verdict
     {
@@ -157,14 +147,14 @@ final readonly class ReviewModerator
             $pending = $this->pendingReviews->get($id)
                 ?? throw $this->pendingReviews->wasResolved($id) ? PendingReviewException::alreadyResolved($id) : PendingReviewException::unknown($id);
             [$outcome, $violations, $borderline] = self::applyDecision($pending, $decision);
+            $suspicious = EscalationReason::GuardrailSuspicious === $pending->reason;
 
-            $paused = $this->pausedRuns->load(new UuidV7($id));
-            if (0 === \count($paused)) {
+            $paused = $suspicious ? null : $this->pausedRuns->load(new UuidV7($id));
+            if (null !== $paused && 0 === \count($paused)) {
                 throw new ModerationException(\sprintf('The paused run of pending review "%s" is missing from the message store.', $id));
             }
 
             $run = ModerationRun::awaitingHuman();
-            $this->workflow->apply($run, 'resume');
             $trace = $pending->trace;
             $trace[] = TraceEntry::record(
                 Stage::HumanReview->value,
@@ -174,13 +164,26 @@ final readonly class ReviewModerator
                 hrtime(true),
             );
 
-            // The final pass judges the human's decision; disagreement stays in the trace and is not applied.
-            [, $trace[]] = $this->finalPass->resume(
-                $paused,
-                self::humanAnswer($decision, $outcome),
-                \sprintf('%s | human decision: %s', TraceEntry::summarize($pending->review), $outcome->value),
-            );
-            $this->workflow->apply($run, 'decide');
+            if (null === $paused) {
+                // The guardrail was unsure, so no policy agent sees the text: the human decision stands alone.
+                $this->workflow->apply($run, 'decide_without_final_pass');
+                $trace[] = TraceEntry::record(
+                    Stage::FinalPass->value,
+                    \sprintf('%s | human decision: %s', TraceEntry::summarize($pending->review), $outcome->value),
+                    new SkippedStage('The guardrail was unsure whether this review is an injection attempt, so no policy agent sees it; the human decision is final.'),
+                    StageDecision::Skipped->value,
+                    hrtime(true),
+                );
+            } else {
+                // The final pass judges the human's decision; disagreement stays in the trace and is not applied.
+                $this->workflow->apply($run, 'resume');
+                [, $trace[]] = $this->finalPass->resume(
+                    $paused,
+                    self::humanAnswer($decision, $outcome),
+                    \sprintf('%s | human decision: %s', TraceEntry::summarize($pending->review), $outcome->value),
+                );
+                $this->workflow->apply($run, 'decide');
+            }
 
             $this->pendingReviews->markResolved($id);
             $this->pausedRuns->delete(new UuidV7($id));
@@ -192,33 +195,69 @@ final readonly class ReviewModerator
     }
 
     /**
-     * Saves the paused run and lists it as pending. The final pass is forced to call `ask_human`,
+     * Saves the paused run and lists it as pending. The final pass is asked to call `ask_human`,
      * which nothing answers, so its execution ends in ExecutionStatus::WaitingForInput.
      *
-     * @param list<RuleFinding>    $findings
-     * @param list<RuleViolation>  $violations
-     * @param list<BorderlineRule> $borderline
-     * @param list<TraceEntry>     $trace
+     * @param list<TraceEntry> $trace
      */
-    private function pause(string $review, EscalationReason $reason, Decision $provisional, array $findings, array $violations, array $borderline, array $trace, string $why): PendingReview
+    private function pause(string $review, EscalationReason $reason, RuleChecks $checks, array $trace, string $why): PendingReview
     {
-        [$messages, $entry] = $this->finalPass->askHuman($review, $provisional, $findings, $reason, $why);
+        [$messages, $entry] = $this->finalPass->askHuman($review, $checks->provisionalDecision(), $checks->findings, $reason, $why);
         $trace[] = $entry;
-        $question = $entry->output instanceof HumanReview\HumanReviewRequest ? $entry->output->question : '';
+        $question = $entry->output instanceof HumanReviewRequest ? $entry->output->question : '';
 
         $pending = new PendingReview(
             id: $messages->getId()->toRfc4122(),
             review: $review,
             reason: $reason,
-            provisionalDecision: $provisional,
-            violations: $violations,
-            borderline: $borderline,
+            provisionalDecision: $checks->provisionalDecision(),
+            violations: $checks->violations,
+            borderline: $checks->borderline,
             question: $question,
             trace: $trace,
             createdAt: new \DateTimeImmutable(),
         );
 
         $this->pausedRuns->save($messages);
+        $this->pendingReviews->add($pending);
+
+        return $pending;
+    }
+
+    /**
+     * Pauses a review the guardrail is unsure about at pipeline level, with no model call: the
+     * policy agents (the final pass included) must never see text that may be an injection.
+     * Nothing goes into the message store; the human decides the review as a whole.
+     *
+     * @param list<TraceEntry> $trace
+     */
+    private function pauseSuspicious(string $review, GuardrailFinding $finding, array $trace): PendingReview
+    {
+        $start = hrtime(true);
+        $question = \sprintf(
+            'The injection guardrail is unsure whether this review is an injection attempt (evidence: "%s"; %s), so no rule checks ran. Approve or reject the review as a whole.',
+            $finding->evidence,
+            rtrim($finding->reason, '.'),
+        );
+        $trace[] = TraceEntry::record(
+            Stage::HumanReview->value,
+            \sprintf('%s | %s', TraceEntry::summarize($review), EscalationReason::GuardrailSuspicious->value),
+            new HumanReviewRequest(EscalationReason::GuardrailSuspicious, $question, PausedBy::Guardrail),
+            StageDecision::Waiting->value,
+            $start,
+        );
+
+        $pending = new PendingReview(
+            id: (new UuidV7())->toRfc4122(),
+            review: $review,
+            reason: EscalationReason::GuardrailSuspicious,
+            provisionalDecision: null,
+            violations: [],
+            borderline: [],
+            question: $question,
+            trace: $trace,
+            createdAt: new \DateTimeImmutable(),
+        );
         $this->pendingReviews->add($pending);
 
         return $pending;

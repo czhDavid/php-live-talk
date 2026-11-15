@@ -26,7 +26,7 @@
                 <li class="card pending-item" data-test="pending-item">
                     <div class="row spread">
                         <span class="badge tone-warn">{{ review.reason.value|replace({'_': ' '}) }}</span>
-                        <span class="muted pending-meta">provisional <strong>{{ review.provisionalDecision.value }}</strong> · {{ review.createdAt|date('Y-m-d H:i') }}</span>
+                        <span class="muted pending-meta">{% if review.provisionalDecision %}provisional <strong>{{ review.provisionalDecision.value }}</strong>{% else %}no provisional decision{% endif %} · {{ review.createdAt|date('Y-m-d H:i') }}</span>
                     </div>
                     <p class="review-text pending-excerpt">{{ review.review|length > 240 ? review.review|slice(0, 240) ~ '…' : review.review }}</p>
                     {% if review.borderline is not empty %}

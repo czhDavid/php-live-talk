@@ -137,6 +137,7 @@ final class PendingReviewsControllerTest extends WebTestCase
 
         self::assertSelectorNotExists('[data-test=resolve-form] fieldset');
         self::assertSelectorTextContains('[data-test=resolve-form]', 'the rule checks did not run');
+        self::assertSelectorTextContains('[data-test=escalation]', 'no provisional decision');
         self::assertCount(0, $crawler->selectButton('Resolve rule by rule'));
 
         $client->submit($crawler->selectButton('Reject whole review')->form());

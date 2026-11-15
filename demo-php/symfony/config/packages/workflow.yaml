@@ -47,6 +47,10 @@ framework:
                 resume:
                     from: awaiting_human
                     to: final_pass
+                # A suspicious review: the human decides it with no final pass, so no policy agent sees the text.
+                decide_without_final_pass:
+                    from: awaiting_human
+                    to: decided
                 decide:
                     from: final_pass
                     to: decided

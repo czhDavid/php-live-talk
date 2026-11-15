@@ -60,7 +60,7 @@ final class ModerationOutput
             ['Pending review' => $pending->id],
             ['Waiting since' => $pending->createdAt->format('Y-m-d H:i:s')],
             ['Reason' => $pending->reason->value],
-            ['Provisional decision' => $pending->provisionalDecision->value],
+            ['Provisional decision' => $pending->provisionalDecision->value ?? 'none (no policy agent saw the review)'],
             ['Question' => $pending->question],
             ['Review' => $pending->review],
         );
