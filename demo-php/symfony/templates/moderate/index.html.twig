@@ -68,8 +68,11 @@
         {# The pipeline ran to the end when agents or a human decided; anything else stopped early. #}
         {% set early_exit = not is_verdict or decided_by not in ['agents', 'human'] %}
         {% set kinds = steps|map(s => s.kind) %}
-        {% set stop_kind = early_exit ? (kinds|last ?: 'input') : 'verdict' %}
-        {% set stop_label = not is_verdict ? 'Waiting for human'
+        {# EscalationRequired (ticket 04): no verdict yet, the review needs a human moderator. #}
+        {% set is_escalation = not is_verdict and outcome.provisionalDecision is defined %}
+        {% set waiting_label = is_escalation ? 'Escalation required' : 'Waiting for human' %}
+        {% set stop_kind = not is_verdict ? 'human' : (early_exit ? (kinds|last ?: 'input') : 'verdict') %}
+        {% set stop_label = not is_verdict ? waiting_label
             : (decided_by == 'guardrail' ? 'Blocked by guardrail'
             : (early_exit ? outcome.decision.value|capitalize ~ ' by ' ~ decided_by|replace({'_': ' '}) : null)) %}
 
@@ -86,7 +89,7 @@
 
             <ol class="pipeline" aria-label="Pipeline stages">
                 {% for kind, title in {input: 'Input', guardrail: 'Guardrail', shortcut: 'Empty-review shortcut', rule: 'Rule checks', human: 'Human review', final: 'Final pass', verdict: 'Verdict'} %}
-                    {% set reached = kind == 'input' or kind in kinds or (kind == 'verdict' and is_verdict) %}
+                    {% set reached = kind == 'input' or kind in kinds or (kind == 'verdict' and is_verdict) or (kind == 'human' and not is_verdict) %}
                     <li class="{{ reached ? 'is-reached' }}{{ kind == stop_kind ? ' is-stop' }}">{{ title }}</li>
                     {% if not loop.last %}<li class="arrow" aria-hidden="true">&rarr;</li>{% endif %}
                 {% endfor %}
@@ -142,12 +145,16 @@
                 {% else %}
                     <li class="step kind-human is-stop">
                         <div class="step-head">
-                            <h3>Waiting for human</h3>
-                            <span class="stop-flag" data-test="stop">Waiting for human</span>
+                            <h3>{{ waiting_label }}</h3>
+                            <span class="stop-flag" data-test="stop">{{ waiting_label }}</span>
                         </div>
-                        <div class="card" data-test="pending">
-                            <p class="reason">The run is paused until a human moderator decides.{% if outcome.id is defined %} Pending review <code>{{ outcome.id }}</code>.{% endif %}</p>
-                        </div>
+                        {% if is_escalation %}
+                            {{ include('moderate/_escalation.html.twig', {escalation: outcome}) }}
+                        {% else %}
+                            <div class="card" data-test="pending">
+                                <p class="reason">The run is paused until a human moderator decides.{% if outcome.id is defined %} Pending review <code>{{ outcome.id }}</code>.{% endif %}</p>
+                            </div>
+                        {% endif %}
                     </li>
                 {% endif %}
             </ol>

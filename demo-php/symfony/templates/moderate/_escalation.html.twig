@@ -1,0 +1,31 @@
+{# An EscalationRequired outcome: why the review needs a human, and what the agents found so far. #}
+{% set disagreement = escalation.trace|filter(e => e.stage == 'final_pass' and e.decision == 'disagree')|first %}
+<div class="card stage-card tone-border-warn" data-test="escalation">
+    <div class="row spread">
+        <span class="verdict-decision" style="color: var(--warn)">{{ escalation.reason.value|replace({'_': ' '}) }}</span>
+        <span class="muted">provisional decision <strong>{{ escalation.provisionalDecision.value }}</strong></span>
+    </div>
+    {% if disagreement %}
+        <p class="reason">Final pass: {{ disagreement.output.reason }}</p>
+    {% endif %}
+    {% if escalation.violations is not empty %}
+        <div>
+            <h3>Violated rules</h3>
+            <ul class="findings">
+                {% for violation in escalation.violations %}
+                    <li><code>{{ violation.ruleId }}</code>: <q>{{ violation.evidence }}</q>. {{ violation.reason }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+    {% if escalation.borderline is not empty %}
+        <div>
+            <h3>Borderline rules</h3>
+            <ul class="findings">
+                {% for rule in escalation.borderline %}
+                    <li><code>{{ rule.ruleId }}</code>: <q>{{ rule.evidence }}</q>. {{ rule.reason }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+</div>

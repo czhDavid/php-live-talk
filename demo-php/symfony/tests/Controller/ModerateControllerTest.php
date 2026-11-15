@@ -29,6 +29,36 @@ final class ModerateControllerTest extends WebTestCase
         self::assertSelectorTextContains('[data-stage=guardrail]', 'clean');
         self::assertSelectorCount(11, '.step.kind-rule [data-stage^=rule_]');
         self::assertSelectorTextContains('[data-test=input]', 'Nechápu, proč má pořád tak vysoký plat 45 000 Kč!');
+        self::assertSelectorTextContains('.step.kind-final [data-stage=final_pass]', 'agree');
+    }
+
+    public function testABorderlineReviewIsShownAsEscalationRequired(): void
+    {
+        $client = $this->client();
+        $this->model()->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "borderline", "evidence": "kolem čtyřiceti", "reason": "Approximate figure."}');
+
+        $this->submit($client, 'Plat kolem čtyřiceti, ale kolektiv super.');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('[data-test=verdict]');
+        self::assertSelectorTextContains('.step.is-stop [data-test=stop]', 'Escalation required');
+        self::assertSelectorTextContains('[data-test=escalation]', 'borderline finding');
+        self::assertSelectorTextContains('[data-test=escalation]', 'approved');
+        self::assertSelectorTextContains('[data-test=escalation]', 'kolem čtyřiceti');
+    }
+
+    public function testAFinalPassDisagreementIsShownWithItsReason(): void
+    {
+        $client = $this->client();
+        $this->model()->replyForAgent('final_pass', '{"agreement": "disagree", "reason": "The director is one person and is called a thief."}');
+
+        $this->submit($client, 'Technický ředitel je zloděj.');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('[data-test=verdict]');
+        self::assertSelectorTextContains('.step.kind-final [data-stage=final_pass]', 'disagree');
+        self::assertSelectorTextContains('[data-test=escalation]', 'final pass disagreed');
+        self::assertSelectorTextContains('[data-test=escalation]', 'The director is one person and is called a thief.');
     }
 
     public function testAGuardrailBlockIsShownAsAnEarlyExit(): void
