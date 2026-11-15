@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Pending reviews{% endblock %}
+
+{% block body %}
+<div class="stack">
+    <section class="stack">
+        <div>
+            <h1>Pending reviews</h1>
+            <p class="muted">Runs paused for a human moderator. Open one to see what the agents found and decide it.</p>
+        </div>
+        <div class="row">
+            <span class="tag tag-ai">Symfony AI: paused Execution (WaitingForInput) + message store</span>
+            <span class="tag tag-gap">Fills a gap: pending index</span>
+        </div>
+    </section>
+
+    {% if pending is empty %}
+        <div class="card" data-test="empty">
+            <p class="reason">No reviews are waiting for a human.</p>
+            <p class="muted">A borderline finding, a suspicious guardrail result or a final-pass disagreement pauses a run. <a href="{{ path('app_moderate') }}">Moderate a review &rarr;</a></p>
+        </div>
+    {% else %}
+        <ol class="pending-list" aria-label="Waiting reviews">
+            {% for review in pending %}
+                <li class="card pending-item" data-test="pending-item">
+                    <div class="row spread">
+                        <span class="badge tone-warn">{{ review.reason.value|replace({'_': ' '}) }}</span>
+                        <span class="muted pending-meta">provisional <strong>{{ review.provisionalDecision.value }}</strong> · {{ review.createdAt|date('Y-m-d H:i') }}</span>
+                    </div>
+                    <p class="review-text pending-excerpt">{{ review.review|length > 240 ? review.review|slice(0, 240) ~ '…' : review.review }}</p>
+                    {% if review.borderline is not empty %}
+                        <div class="row">
+                            {% for rule in review.borderline %}<code class="pill">{{ rule.ruleId }}</code>{% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="row spread">
+                        <code class="pending-id">{{ review.id }}</code>
+                        <a class="button" href="{{ path('app_pending_review', {id: review.id}) }}">Review and decide &rarr;</a>
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+</div>
+{% endblock %}

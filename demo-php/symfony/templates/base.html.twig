@@ -24,6 +24,11 @@
             <div class="wrap">
                 <a class="brand" href="{{ path('app_moderate') }}">Atmoskop <span>review moderation</span></a>
                 <span class="brand-sub">a Symfony AI demo</span>
+                {% set current_route = app.request.attributes.get('_route') %}
+                <nav class="site-nav" aria-label="Pages">
+                    <a href="{{ path('app_moderate') }}"{% if current_route == 'app_moderate' %} aria-current="page"{% endif %}>Moderate</a>
+                    <a href="{{ path('app_pending_reviews') }}"{% if current_route starts with 'app_pending' %} aria-current="page"{% endif %}>Pending reviews</a>
+                </nav>
             </div>
         </header>
         <main class="wrap">
