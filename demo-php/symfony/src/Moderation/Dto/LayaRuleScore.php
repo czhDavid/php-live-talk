@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation\RuleCheck;
+namespace App\Moderation\Dto;
 
 use App\Moderation\Enum\RuleOutcome;
 

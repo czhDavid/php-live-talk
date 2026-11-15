@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Evaluation\Report;
 
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\EscalationReason;
 use App\Moderation\Enum\FinalPassAgreement;
 use App\Moderation\Enum\Stage;
-use App\Moderation\TraceEntry;
 
 /**
  * An escalated example from a report row, shaped like a PendingReview for the moderation timeline

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
-use App\Moderation\HumanReview\PendingReview;
+use App\Moderation\Dto\PendingReview;
 use App\Moderation\ReviewModerator;
 use App\Tests\Support\ScriptedModel;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;

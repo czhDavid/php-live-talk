@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Moderation\HumanReview;
 
+use App\Moderation\Dto\PendingReview;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
 /**

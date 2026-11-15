@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Moderation\RuleCheck;
 
+use App\Moderation\Dto\CheckedRule;
+use App\Moderation\Dto\LayaRuleScore;
+use App\Moderation\Dto\RuleFinding;
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\RuleOutcome;
 use App\Moderation\ModerationException;
-use App\Moderation\RuleFinding;
-use App\Moderation\TraceEntry;
 use Symfony\AI\Platform\Bridge\Decision\Answer\Answers;
 use Symfony\AI\Platform\Bridge\Decision\Evaluation;
 use Symfony\AI\Platform\Bridge\Decision\Question\NoulQuestion;
@@ -30,6 +32,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class LayaRuleChecker implements RuleChecker
 {
     /**
+     * @param non-empty-string      $model     the Ollama model tag (LAYA_MODEL)
      * @param array<string, string> $questions one yes/no question per rule id
      */
     public function __construct(

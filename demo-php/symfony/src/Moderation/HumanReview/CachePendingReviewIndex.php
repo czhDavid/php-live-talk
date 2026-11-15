@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Moderation\HumanReview;
 
+use App\Moderation\Dto\PendingReview;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;

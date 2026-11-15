@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Twig;
 
 use App\Evaluation\Enum\Outcome;
+use App\Moderation\Dto\LayaRuleScore;
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\FinalPassAgreement;
 use App\Moderation\Enum\GuardrailOutcome;
@@ -13,8 +15,6 @@ use App\Moderation\Enum\RuleOutcome;
 use App\Moderation\Enum\Stage;
 use App\Moderation\Enum\StageDecision;
 use App\Moderation\Enum\StageKind;
-use App\Moderation\RuleCheck\LayaRuleScore;
-use App\Moderation\TraceEntry;
 use Twig\Attribute\AsTwigFilter;
 use Twig\Attribute\AsTwigFunction;
 

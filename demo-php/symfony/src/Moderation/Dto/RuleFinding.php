@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation;
+namespace App\Moderation\Dto;
 
 use App\Moderation\Enum\RuleOutcome;
 use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;

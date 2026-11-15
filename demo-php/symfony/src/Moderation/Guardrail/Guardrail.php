@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Moderation\Guardrail;
 
+use App\Moderation\Dto\GuardrailFinding;
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\GuardrailOutcome;
 use App\Moderation\Enum\Stage;
 use App\Moderation\ModerationException;
-use App\Moderation\TraceEntry;
 use Symfony\AI\Agent\AgentInterface;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation\HumanReview;
+namespace App\Moderation\Dto;
 
 use App\Moderation\Enum\EscalationReason;
 use App\Moderation\Enum\PausedBy;

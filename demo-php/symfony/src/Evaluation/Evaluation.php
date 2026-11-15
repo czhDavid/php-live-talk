@@ -15,12 +15,12 @@ use App\Evaluation\Enum\EvaluationMode;
 use App\Evaluation\Enum\Outcome;
 use App\Evaluation\Replay\RecordReplayTransport;
 use App\Evaluation\Replay\ReplayException;
+use App\Moderation\Dto\PendingReview;
+use App\Moderation\Dto\TraceEntry;
+use App\Moderation\Dto\Verdict;
 use App\Moderation\Enum\RuleEngine;
-use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
-use App\Moderation\TraceEntry;
-use App\Moderation\Verdict;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Dto\FinalPassReview;
+use App\Moderation\Dto\HumanReviewRequest;
+use App\Moderation\Dto\RuleFinding;
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\EscalationReason;
 use App\Moderation\Enum\PausedBy;
@@ -11,7 +15,6 @@ use App\Moderation\Enum\RuleOutcome;
 use App\Moderation\Enum\Stage;
 use App\Moderation\Enum\StageDecision;
 use App\Moderation\HumanReview\AskHuman;
-use App\Moderation\HumanReview\HumanReviewRequest;
 use Symfony\AI\Agent\AgentInterface;
 use Symfony\AI\Agent\Execution\ExecutionInterface;
 use Symfony\AI\Platform\Message\Message;

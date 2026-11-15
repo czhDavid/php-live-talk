@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Dto\EmptyReviewFinding;
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\Stage;
 use App\Moderation\Enum\StageDecision;
 

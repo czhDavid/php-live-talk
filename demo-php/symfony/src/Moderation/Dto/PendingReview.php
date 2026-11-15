@@ -2,19 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation\HumanReview;
+namespace App\Moderation\Dto;
 
-use App\Moderation\BorderlineRule;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\EscalationReason;
 use App\Moderation\Enum\FinalPassAgreement;
 use App\Moderation\Enum\GuardrailOutcome;
 use App\Moderation\Enum\Stage;
-use App\Moderation\FinalPassReview;
-use App\Moderation\Guardrail\GuardrailFinding;
-use App\Moderation\ModerationOutcome;
-use App\Moderation\RuleViolation;
-use App\Moderation\TraceEntry;
 
 /**
  * A paused run waiting for a human moderator. Its message bag (ending in the unanswered

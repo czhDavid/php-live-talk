@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Evaluation\Report;
 
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\BorderlineResolution;
 use App\Moderation\Enum\DecidedBy;
 use App\Moderation\Enum\Decision;
-use App\Moderation\TraceEntry;
 
 /**
  * An automatic verdict from a report row, shaped like a Verdict for the moderation timeline.

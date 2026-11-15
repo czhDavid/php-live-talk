@@ -10,7 +10,7 @@ framework:
                 type: method
                 property: state
             supports:
-                - App\Moderation\ModerationRun
+                - App\Moderation\Dto\ModerationRun
             initial_marking: submitted
             places:
                 - submitted

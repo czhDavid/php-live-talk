@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Moderation\RuleCheck;
 
+use App\Moderation\Dto\CheckedRule;
 use App\Moderation\ModerationException;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 

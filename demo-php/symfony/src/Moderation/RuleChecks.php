@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
+use App\Moderation\Dto\BorderlineRule;
+use App\Moderation\Dto\RuleFinding;
+use App\Moderation\Dto\RuleViolation;
 use App\Moderation\Enum\BorderlineResolution;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\RuleOutcome;

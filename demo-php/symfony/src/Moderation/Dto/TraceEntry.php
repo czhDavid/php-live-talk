@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation;
+namespace App\Moderation\Dto;
 
 use Symfony\AI\Platform\Result\ResultInterface;
 use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;

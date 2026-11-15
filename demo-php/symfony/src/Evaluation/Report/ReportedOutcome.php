@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Evaluation\Report;
 
 use App\Evaluation\Enum\Outcome;
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\BorderlineResolution;
 use App\Moderation\Enum\DecidedBy;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\EscalationReason;
-use App\Moderation\TraceEntry;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;
 
 /**

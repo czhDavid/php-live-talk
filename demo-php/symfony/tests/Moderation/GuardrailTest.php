@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Moderation;
 
+use App\Moderation\Dto\GuardrailFinding;
+use App\Moderation\Dto\PendingReview;
+use App\Moderation\Dto\TraceEntry;
 use App\Moderation\Enum\DecidedBy;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\EscalationReason;
 use App\Moderation\Enum\GuardrailOutcome;
-use App\Moderation\Guardrail\GuardrailFinding;
-use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
-use App\Moderation\TraceEntry;
 use App\Tests\Support\ScriptedModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;

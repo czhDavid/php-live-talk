@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation;
+namespace App\Moderation\Dto;
+
+use App\Moderation\ReviewModerator;
 
 /**
  * What ReviewModerator::moderate() returns: a Verdict, or a HumanReview\PendingReview when the

@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace App\Tests\Moderation;
 
-use App\Moderation\BorderlineRule;
+use App\Moderation\Dto\BorderlineRule;
+use App\Moderation\Dto\FinalPassReview;
+use App\Moderation\Dto\PendingReview;
+use App\Moderation\Dto\RuleFinding;
+use App\Moderation\Dto\RuleViolation;
+use App\Moderation\Dto\Verdict;
 use App\Moderation\Enum\BorderlineResolution;
 use App\Moderation\Enum\DecidedBy;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\EscalationReason;
 use App\Moderation\Enum\FinalPassAgreement;
 use App\Moderation\Enum\RuleOutcome;
-use App\Moderation\FinalPassReview;
-use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
-use App\Moderation\RuleFinding;
-use App\Moderation\RuleViolation;
-use App\Moderation\Verdict;
 use App\Tests\Support\ScriptedModel;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\TraceablePlatform;

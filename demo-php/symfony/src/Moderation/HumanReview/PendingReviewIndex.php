@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Moderation\HumanReview;
 
+use App\Moderation\Dto\PendingReview;
+
 /**
  * Lists pending reviews. Fills a Symfony AI gap: message stores keep message bags by id but
  * can't list them, so the pending handles are indexed here, next to the message store.

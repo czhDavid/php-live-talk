@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Moderation;
 
+use App\Moderation\Dto\LayaRuleScore;
+use App\Moderation\Dto\ModerationOutcome;
+use App\Moderation\Dto\PendingReview;
+use App\Moderation\Dto\Verdict;
 use App\Moderation\Enum\DecidedBy;
 use App\Moderation\Enum\Decision;
 use App\Moderation\Enum\EscalationReason;
 use App\Moderation\Enum\RuleEngine;
 use App\Moderation\Enum\RuleOutcome;
-use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
-use App\Moderation\ModerationOutcome;
 use App\Moderation\ReviewModerators;
-use App\Moderation\RuleCheck\LayaRuleScore;
-use App\Moderation\Verdict;
 use App\Tests\Support\ScriptedLaya;
 use App\Tests\Support\ScriptedModel;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;

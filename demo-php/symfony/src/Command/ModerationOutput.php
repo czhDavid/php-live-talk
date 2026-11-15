@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Moderation\BorderlineRule;
+use App\Moderation\Dto\BorderlineRule;
+use App\Moderation\Dto\FinalPassReview;
+use App\Moderation\Dto\PendingReview;
+use App\Moderation\Dto\TraceEntry;
+use App\Moderation\Dto\Verdict;
 use App\Moderation\Enum\DecidedBy;
 use App\Moderation\Enum\FinalPassAgreement;
-use App\Moderation\FinalPassReview;
-use App\Moderation\HumanReview\PendingReview;
-use App\Moderation\TraceEntry;
-use App\Moderation\Verdict;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**

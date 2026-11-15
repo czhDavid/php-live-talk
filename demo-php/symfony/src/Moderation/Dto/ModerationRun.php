@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Moderation;
+namespace App\Moderation\Dto;
 
 /**
  * The subject of the `review_moderation` state machine (config/packages/workflow.yaml): where one

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Moderation\Dto\PendingReview;
+use App\Moderation\Dto\TraceEntryRecorded;
+use App\Moderation\Dto\Verdict;
 use App\Moderation\Enum\RuleEngine;
-use App\Moderation\HumanReview\PendingReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerators;
-use App\Moderation\TraceEntryRecorded;
-use App\Moderation\Verdict;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
