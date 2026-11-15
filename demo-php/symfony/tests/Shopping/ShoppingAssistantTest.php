@@ -10,6 +10,7 @@ use App\Shopping\Customer\UnknownCustomerException;
 use App\Shopping\ShoppingAssistant;
 use App\Shopping\ShoppingAssistantException;
 use App\Tests\Support\ScriptedModel;
+use Symfony\AI\Agent\MessageStore\MessageStoreInterface;
 use Symfony\AI\Platform\Exception\ServerException;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\ToolCallMessage;
@@ -270,6 +271,51 @@ final class ShoppingAssistantTest extends KernelTestCase
             self::assertInstanceOf(\LogicException::class, $e);
             self::assertSame('A bug in the app.', $e->getMessage());
         }
+    }
+
+    public function testAFailedContinuedTurnLeavesTheConversationAsItWasBeforeTheTurn(): void
+    {
+        $this->model()->replyForAgent('shopping_assistant', 'The navy v-neck is a classic.');
+        $first = $this->chat('Pick me a v-neck t-shirt');
+
+        // One tool round (saved by the message store), then the platform fails.
+        $replies = [self::toolCall('check_stock', ['cut' => 'v_neck', 'color' => 'white', 'size' => 'M'])];
+        $this->model()->replyForAgent('shopping_assistant', static function () use (&$replies): ToolCallResult {
+            return array_shift($replies) ?? throw new ServerException(503, 'Bedrock is down.');
+        });
+        try {
+            $this->chat('Something brighter?', $first->conversationId);
+            self::fail('Expected a ShoppingAssistantException.');
+        } catch (ShoppingAssistantException) {
+        }
+
+        $this->model()->replyForAgent('shopping_assistant', 'The white v-neck is brighter.');
+        $this->chat('Anything brighter?', $first->conversationId);
+
+        $lastRequest = $this->platform()->getCalls()[array_key_last($this->platform()->getCalls())]['input'];
+        self::assertSame(
+            [['user', 'Pick me a v-neck t-shirt'], ['assistant', 'The navy v-neck is a classic.'], ['user', 'Anything brighter?']],
+            self::conversationOf($lastRequest),
+            'neither the failed turn\'s message nor its tool round was kept',
+        );
+    }
+
+    public function testAFailedNewConversationIsNotKept(): void
+    {
+        // More tool rounds than the agent's max_tool_calls (10): the run throws MaxIterationsExceededException.
+        $this->model()->replyForAgent('shopping_assistant', static fn (): ToolCallResult => self::toolCall('purchase_history', []));
+
+        try {
+            $this->chat('Pick me a new t-shirt');
+            self::fail('Expected a ShoppingAssistantException.');
+        } catch (ShoppingAssistantException) {
+        }
+
+        $request = $this->platform()->getCalls()[0]['input'];
+        self::assertInstanceOf(MessageBag::class, $request);
+        $store = self::getContainer()->get('ai.message_store.cache.shopping_conversations');
+        self::assertInstanceOf(MessageStoreInterface::class, $store);
+        self::assertSame([], $store->load($request->getId())->getMessages());
     }
 
     public function testASecondTurnWithTheSameConversationIdSendsTheEarlierExchangeToTheModel(): void

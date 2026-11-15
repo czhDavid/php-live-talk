@@ -62,21 +62,28 @@ final readonly class ShoppingAssistant
         $input = null === $conversationId
             ? new MessageBag($userMessage)
             : MessageBag::forId(self::conversationUid($conversationId), $userMessage);
-        $this->assertOwnedBy($customerId, $input);
+        $stored = $this->conversations->load($input->getId());
+        $this->assertOwnedBy($customerId, $stored);
         // Agent::call() merges this metadata into the stored bag, so the message store keeps the owner.
         $input->getMetadata()->add(self::CUSTOMER_ID, $customerId);
         $this->failures->reset();
 
+        $completed = false;
         try {
             $execution = $this->agent->call($input);
             // asText() picks the text part of a multi-part (thinking + text) reply.
             $reply = $execution->asText();
             $messages = $execution->getMessages();
+            $completed = true;
         } catch (PlatformException|AgentException|AwsException $e) {
             // Symfony AI's own exceptions, plus async-aws ones, which the Bedrock bridge passes through
             // unwrapped (HTTP and credential errors). Anything else is an application bug and is not
             // reported as a model failure.
             throw ShoppingAssistantException::fromAgentFailure($e);
+        } finally {
+            if (!$completed) {
+                $this->restore($stored);
+            }
         }
 
         return new ChatTurn($reply, $this->toolCallsAfter($userMessage, $messages), $input->getId()->toRfc4122());
@@ -98,14 +105,28 @@ final readonly class ShoppingAssistant
      * B's memory and purchase history next to A's messages. The owner is kept in the stored bag's
      * metadata, and a stored conversation another customer owns is refused before any model call.
      */
-    private function assertOwnedBy(string $customerId, MessageBag $input): void
+    private function assertOwnedBy(string $customerId, MessageBag $stored): void
     {
-        $stored = $this->conversations->load($input->getId());
         if (0 === \count($stored) || $customerId === $stored->getMetadata()->get(self::CUSTOMER_ID)) {
             return;
         }
 
-        throw ConversationOfAnotherCustomerException::withId($input->getId()->toRfc4122(), $customerId);
+        throw ConversationOfAnotherCustomerException::withId($stored->getId()->toRfc4122(), $customerId);
+    }
+
+    /**
+     * The agent's message store saves the turn's user message before the run and the conversation after
+     * every tool round, so a run that fails partway (platform error, too many tool rounds) would leave
+     * messages the caller never saw. Puts the conversation back as it was before the turn: gone for a new
+     * one, the earlier messages for a continued one. Deleted first, because the store refuses to save a
+     * bag that doesn't continue the stored one.
+     */
+    private function restore(MessageBag $stored): void
+    {
+        $this->conversations->delete($stored->getId());
+        if (0 !== \count($stored)) {
+            $this->conversations->save($stored);
+        }
     }
 
     private static function conversationUid(string $conversationId): UuidV7
