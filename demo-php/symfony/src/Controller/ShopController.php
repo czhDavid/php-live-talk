@@ -9,6 +9,8 @@ use App\Form\ChatType;
 use App\Shopping\ChatTurn;
 use App\Shopping\ConversationExpiredException;
 use App\Shopping\ConversationOfAnotherCustomerException;
+use App\Shopping\Customer\Customer;
+use App\Shopping\Customer\CustomerMemoryProvider;
 use App\Shopping\Customer\CustomerRepository;
 use App\Shopping\Customer\UnknownCustomerException;
 use App\Shopping\ShoppingAssistant;
@@ -28,6 +30,7 @@ final class ShopController extends AbstractController
     public function __construct(
         private readonly ShoppingAssistant $assistant,
         private readonly CustomerRepository $customers,
+        private readonly CustomerMemoryProvider $memory,
         private readonly SessionConversations $conversations,
     ) {
     }
@@ -41,7 +44,7 @@ final class ShopController extends AbstractController
     #[Route('/shop/{customer}', name: 'app_shop', methods: ['GET', 'POST'])]
     public function chat(Request $request, string $customer): Response
     {
-        $memory = $this->memoryOf($customer);
+        $current = $this->customerOr404($customer);
         $submission = new ChatSubmission();
         $form = $this->createForm(ChatType::class, $submission, ['action' => $this->generateUrl('app_shop', ['customer' => $customer])]);
         $form->handleRequest($request);
@@ -57,8 +60,6 @@ final class ShopController extends AbstractController
                 return $this->redirectToRoute('app_shop', ['customer' => $customer]);
             } catch (ShoppingAssistantException $e) {
                 [$error, $status] = [$e->getMessage(), Response::HTTP_BAD_GATEWAY];
-            } catch (UnknownCustomerException $e) {
-                [$error, $status] = [$e->getMessage(), Response::HTTP_NOT_FOUND];
             } catch (ConversationOfAnotherCustomerException $e) {
                 $this->conversations->clear($customer);
                 [$error, $status] = [$e->getMessage().' Start a new conversation.', Response::HTTP_CONFLICT];
@@ -67,9 +68,9 @@ final class ShopController extends AbstractController
 
         return $this->render('shop/index.html.twig', [
             'form' => $form,
-            'customer' => $this->customers->get($customer),
+            'customer' => $current,
             'customers' => $this->customers->all(),
-            'memory' => $memory,
+            'memory' => $this->memory->memoryOf($current),
             'exchanges' => $this->conversations->exchangesOf($customer),
             'conversation_id' => $this->conversations->conversationIdOf($customer),
             'suggested_prompts' => self::SUGGESTED_PROMPTS,
@@ -80,7 +81,7 @@ final class ShopController extends AbstractController
     #[Route('/shop/{customer}/new', name: 'app_shop_new', methods: ['POST'])]
     public function newConversation(string $customer): RedirectResponse
     {
-        $this->memoryOf($customer);
+        $this->customerOr404($customer);
         $this->conversations->clear($customer);
 
         return $this->redirectToRoute('app_shop', ['customer' => $customer]);
@@ -102,10 +103,10 @@ final class ShopController extends AbstractController
         }
     }
 
-    private function memoryOf(string $customer): string
+    private function customerOr404(string $id): Customer
     {
         try {
-            return $this->assistant->memoryOf($customer);
+            return $this->customers->get($id);
         } catch (UnknownCustomerException $e) {
             throw $this->createNotFoundException($e->getMessage(), $e);
         }
