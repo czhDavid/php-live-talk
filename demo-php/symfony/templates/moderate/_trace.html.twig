@@ -1,0 +1,129 @@
+{# The moderation trace of an outcome (a Verdict or a PendingReview) as a stage timeline.
+   Expects `outcome` and `review` (the moderated text). Shared by the moderate and pending pages. #}
+{# Styling hints only: titles and building-block labels by stage name, then by stage kind.
+   A stage that matches neither still renders, titled after its name. #}
+{% set stage_titles = {
+    injection_check: 'Guardrail · Pattern check',
+    guardrail: 'Guardrail · Agent',
+    empty_review: 'Empty-review shortcut',
+    rule: 'Rule checks',
+    human: 'Human review',
+    final: 'Final pass',
+} %}
+{% set stage_labels = {
+    injection_check: [['gap', 'Fills a gap: deterministic check'], ['ai', 'same check is an input processor on every policy agent']],
+    guardrail: [['gap', 'Fills a gap: guardrail = plain ai.agent with an injection-only prompt'], ['ai', 'structured output + Validator']],
+    empty_review: [['app', 'App: deterministic shortcut']],
+    rule: [['ai', 'Symfony AI: ai.agent per rule'], ['ai', 'structured output + Validator']],
+    human: [['ai', 'Symfony AI: paused Execution (WaitingForInput)'], ['gap', 'Fills a gap: pending index']],
+    final: [['ai', 'Symfony AI: ai.agent + structured output']],
+} %}
+
+{% set steps = outcome.trace|trace_timeline %}
+{% set is_verdict = outcome.decision is defined %}
+{% set decided_by = is_verdict ? outcome.decidedBy.value : null %}
+{# The pipeline ran to the end when agents or a human decided; anything else stopped early. #}
+{% set early_exit = not is_verdict or decided_by not in ['agents', 'human'] %}
+{% set kinds = steps|map(s => s.kind) %}
+{# A pending review: no verdict yet, the run is paused until a human moderator decides. #}
+{% set is_escalation = not is_verdict and outcome.provisionalDecision is defined %}
+{% set waiting_label = 'Waiting for human' %}
+{% set stop_kind = not is_verdict ? 'human' : (early_exit ? (kinds|last ?: 'input') : 'verdict') %}
+{% set stop_label = not is_verdict ? waiting_label
+    : (decided_by == 'guardrail' ? 'Blocked by guardrail'
+    : (early_exit ? outcome.decision.value|capitalize ~ ' by ' ~ decided_by|replace({'_': ' '}) : null)) %}
+
+<section class="stack" aria-labelledby="trace-heading">
+    <div class="row spread">
+        <h2 id="trace-heading">Moderation trace</h2>
+        <div class="row">
+            <span class="tag tag-gap">Fills a gap: fixed pipeline (ReviewModerator)</span>
+            {% if app.debug %}
+                <a class="tag tag-ai" data-test="profiler-link" href="{{ path('_profiler', {token: 'latest', panel: 'ai'}) }}" target="_blank" rel="noopener">Symfony AI profiler panel: every model call &rarr;</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <ol class="pipeline" aria-label="Pipeline stages">
+        {% for kind, title in {input: 'Input', guardrail: 'Guardrail', shortcut: 'Empty-review shortcut', rule: 'Rule checks', human: 'Human review', final: 'Final pass', verdict: 'Verdict'} %}
+            {% set reached = kind == 'input' or kind in kinds or (kind == 'verdict' and is_verdict) or (kind == 'human' and not is_verdict) %}
+            <li class="{{ reached ? 'is-reached' }}{{ kind == stop_kind ? ' is-stop' }}">{{ title }}</li>
+            {% if not loop.last %}<li class="arrow" aria-hidden="true">&rarr;</li>{% endif %}
+        {% endfor %}
+    </ol>
+
+    <ol class="timeline">
+        <li class="step kind-input" data-test="input">
+            <div class="step-head">
+                <h3>Input</h3>
+                <span class="tag tag-app">App: Symfony Form + Validator</span>
+            </div>
+            <div class="card">
+                <p class="review-text">{{ review }}</p>
+                <div class="meta"><span>{{ review|length }} characters</span></div>
+            </div>
+        </li>
+
+        {% for step in steps %}
+            {% set is_stop = early_exit and loop.last %}
+            <li class="step kind-{{ step.kind }}{{ is_stop ? ' is-stop' }}">
+                <div class="step-head">
+                    <h3>
+                        {%- set stage = step.entries[0].stage -%}
+                        {%- if step.kind == 'rule' -%}
+                            {{ stage_titles.rule }}
+                        {%- else -%}
+                            {{ stage_titles[stage] ?? stage_titles[step.kind] ?? (stage|replace({'_': ' '})|capitalize) }}
+                        {%- endif -%}
+                        {%- if step.kind == 'rule' %} <span class="muted">({{ step.entries|length }} {{ step.entries|length == 1 ? 'agent' : 'agents' }})</span>{% endif -%}
+                    </h3>
+                    {% set labels = step.kind != 'rule' and stage_labels[stage] is defined ? stage_labels[stage] : (stage_labels[step.kind] ?? []) %}
+                    {% for label in labels %}
+                        <span class="tag tag-{{ label[0] }}">{{ label[1] }}</span>
+                    {% endfor %}
+                    {% if is_stop and stop_label %}<span class="stop-flag" data-test="stop">{{ stop_label }}</span>{% endif %}
+                </div>
+                <div class="cards">
+                    {% for entry in step.entries %}
+                        {{ include('moderate/_stage_card.html.twig', {entry: entry}) }}
+                    {% endfor %}
+                </div>
+            </li>
+        {% endfor %}
+
+        {% if is_verdict %}
+            <li class="step kind-verdict{{ not early_exit ? ' is-stop' }}">
+                <div class="step-head">
+                    <h3>Verdict</h3>
+                    <span class="tag tag-app">App: assembled in code, the model can't rewrite it</span>
+                </div>
+                {{ include('moderate/_verdict.html.twig', {verdict: outcome}) }}
+            </li>
+        {% else %}
+            <li class="step kind-human is-stop">
+                <div class="step-head">
+                    <h3>{{ waiting_label }}</h3>
+                    <span class="stop-flag" data-test="stop">{{ waiting_label }}</span>
+                </div>
+                <div class="card" data-test="pending">
+                    <p class="reason">The run is paused until a human moderator decides.{% if outcome.id is defined %} Pending review <code>{{ outcome.id }}</code>.{% endif %}</p>
+                    {% if outcome.question is defined and outcome.question %}
+                        <p class="muted">Final pass asks: <q>{{ outcome.question }}</q></p>
+                    {% endif %}
+                    {% if outcome.id is defined and resolve_form is not defined %}
+                        <p class="row" data-test="resolve-link">
+                            <a class="button" href="{{ path('app_pending_review', {id: outcome.id}) }}">Decide it as the human moderator &rarr;</a>
+                            <a href="{{ path('app_pending_reviews') }}">All pending reviews</a>
+                        </p>
+                    {% endif %}
+                </div>
+                {% if is_escalation %}
+                    {{ include('moderate/_escalation.html.twig', {escalation: outcome}) }}
+                {% endif %}
+                {% if resolve_form is defined and resolve_form %}
+                    {{ include('pending/_resolve_form.html.twig', {form: resolve_form, pending: outcome}) }}
+                {% endif %}
+            </li>
+        {% endif %}
+    </ol>
+</section>

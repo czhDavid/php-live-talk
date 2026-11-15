@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Review not pending{% endblock %}
+
+{% block body %}
+<div class="stack">
+    <h1>This review is not waiting for a human</h1>
+    <div class="banner banner-error" role="alert" data-test="error">
+        Pending review <code>{{ id }}</code> was already resolved, or there is no such review.
+    </div>
+    <p><a href="{{ path('app_pending_reviews') }}">&larr; All pending reviews</a></p>
+</div>
+{% endblock %}

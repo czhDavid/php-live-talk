@@ -1,0 +1,40 @@
+{# The human moderator's decision. The pressed button picks per-rule or whole-review, so no JS is needed. #}
+{% set borderline_by_id = {} %}
+{% for rule in pending.borderline %}{% set borderline_by_id = borderline_by_id|merge({(rule.ruleId): rule}) %}{% endfor %}
+<div class="card stage-card tone-border-warn resolve" data-test="resolve-form">
+    <div class="row spread">
+        <h3>Your decision</h3>
+        <span class="tag tag-app">App: Symfony Form + Validator</span>
+    </div>
+    {{ form_start(form) }}
+        {{ form_errors(form) }}
+        {% if form.rules is defined %}
+            <p class="muted">Decide every borderline rule, or approve or reject the whole review below.</p>
+            {% for rule_field in form.rules %}
+                {% set rule = borderline_by_id[rule_field.vars.name] ?? null %}
+                <fieldset class="rule-decision" data-rule="{{ rule_field.vars.name }}">
+                    <legend><code>{{ rule_field.vars.name }}</code> borderline</legend>
+                    {% if rule %}
+                        <blockquote>{{ rule.evidence }}</blockquote>
+                        <p class="reason">{{ rule.reason }}</p>
+                    {% endif %}
+                    <div class="choices">
+                        {% for choice in rule_field %}
+                            <label class="choice">{{ form_widget(choice) }} {{ choice.vars.label }}</label>
+                        {% endfor %}
+                    </div>
+                    {{ form_errors(rule_field) }}
+                </fieldset>
+            {% endfor %}
+            {% do form.rules.setRendered %}
+        {% else %}
+            <p class="muted">This review has no rule-by-rule decision{{ pending.reason.value == 'guardrail_suspicious' ? ': the rule checks did not run' }}. Approve or reject it as a whole.</p>
+        {% endif %}
+        {{ form_row(form.note) }}
+        <div class="row">
+            {% if form.decide_rules is defined %}{{ form_widget(form.decide_rules) }}{% endif %}
+            {{ form_widget(form.approve, {attr: {class: 'button-ok'}}) }}
+            {{ form_widget(form.reject, {attr: {class: 'button-bad'}}) }}
+        </div>
+    {{ form_end(form) }}
+</div>

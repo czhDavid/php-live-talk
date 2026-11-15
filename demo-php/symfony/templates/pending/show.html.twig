@@ -1,0 +1,35 @@
+{% extends 'base.html.twig' %}
+
+{% set resolved = outcome.decision is defined %}
+
+{% block title %}{{ resolved ? 'Review resolved' : 'Decide a pending review' }}{% endblock %}
+
+{% block body %}
+<div class="stack">
+    <section class="stack">
+        <p><a href="{{ path('app_pending_reviews') }}">&larr; All pending reviews</a></p>
+        <div>
+            <h1>{{ resolved ? 'Review resolved' : 'Decide a pending review' }}</h1>
+            <p class="muted">
+                {% if resolved %}
+                    Your decision resumed the paused run; the final pass checked it, and the verdict is below.
+                {% else %}
+                    Read the review and the agents' findings, then decide the borderline rules or the whole review.
+                {% endif %}
+            </p>
+        </div>
+    </section>
+
+    {% if resolved %}
+        <div class="banner banner-ok" role="status" data-test="resolved">
+            Resolved: <strong>{{ outcome.decision.value }}</strong>, decided by {{ outcome.decidedBy.value }}. It is no longer pending.
+        </div>
+    {% endif %}
+
+    {% if error %}
+        <div class="banner banner-error" role="alert" data-test="error">{{ error }}</div>
+    {% endif %}
+
+    {{ include('moderate/_trace.html.twig', {outcome: outcome, review: review, resolve_form: form}) }}
+</div>
+{% endblock %}
