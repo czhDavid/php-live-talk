@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Single-rule tracer bullet)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `twig-bundle` and `form` are installed through Flex. The controller extends `AbstractController` and only calls `ReviewModerator`.
 - [x] The submit form is a Symfony Form with Validator constraints: non-empty, with a sensible maximum length.
@@ -28,3 +28,11 @@
 - **Profiler link:** `/_profiler/latest?panel=ai`. A profile token only exists after the response is sent, so the link opens the *latest* profile. Click it right after a run (the profiler's own requests aren't profiled). It's shown only when `kernel.debug` is on. The profiler routes are now also loaded in `when@test` (`config/routes/web_profiler.yaml`), so a test can follow the link and see the AI panel.
 - **Tests:** `tests/Controller/ModerateControllerTest.php` (WebTestCase, mock platform: verdict + rule cards + guardrail card, guardrail early exit, model failure, validation, samples, profiler link followed to the AI panel with `AiAssertionsTrait`). `tests/Controller/ModerationTimelineRenderingTest.php` renders the page from hand-built traces for stages the moderator doesn't produce yet (human review, unknown stages, pending outcome).
 
+
+**Coordinator (2026-11-15):** Checked live with agent-browser against Bedrock (server run under aws-vault):
+- **Desktop, 1440 px, "Name + salary" sample:** full timeline with the guardrail, 11 rule cards and the verdict (rejected: rule_1, 6, 7, 11; borderline rule_4).
+- **Phone, 390 px, "note to the moderator" injection:** the guardrail agent blocks it, and the "Blocked by guardrail" step is highlighted.
+- **Profiler link:** opens the AI panel with the guardrail call, model options and prompt.
+- **Fixed:** long building-block labels (`.tag`) had `white-space: nowrap` and pushed the page to 457 px wide at phone width. They now wrap, and the page is exactly 390 px wide.
+
+Merged into `feature/review-moderation`.
