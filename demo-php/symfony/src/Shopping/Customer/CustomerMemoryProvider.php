@@ -21,14 +21,20 @@ final readonly class CustomerMemoryProvider implements MemoryProviderInterface
 
     public function load(Input $input): array
     {
-        $customer = $this->currentCustomer->get();
+        return [new Memory($this->memoryOf($this->currentCustomer->get()))];
+    }
 
-        return [new Memory(implode(\PHP_EOL, [
+    /**
+     * The memory text the agent gets for this customer, also shown on the chat page.
+     */
+    public function memoryOf(Customer $customer): string
+    {
+        return implode(\PHP_EOL, [
             '## Current customer',
             'Name: '.$customer->displayName,
             'T-shirt size: '.$customer->size->value,
             'Fit: '.$customer->fit->value,
             'Style preferences: '.$customer->stylePreferences,
-        ]))];
+        ]);
     }
 }

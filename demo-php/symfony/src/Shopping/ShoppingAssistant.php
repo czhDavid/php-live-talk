@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shopping;
 
 use App\Shopping\Customer\CurrentCustomer;
+use App\Shopping\Customer\CustomerMemoryProvider;
 use App\Shopping\Customer\CustomerRepository;
 use App\Shopping\Customer\UnknownCustomerException;
 use Symfony\AI\Agent\AgentInterface;
@@ -36,6 +37,7 @@ final readonly class ShoppingAssistant
         private CurrentCustomer $currentCustomer,
         #[Target('shopping_conversations')]
         private MessageStoreInterface $conversations,
+        private CustomerMemoryProvider $memory,
     ) {
     }
 
@@ -72,6 +74,16 @@ final readonly class ShoppingAssistant
         }
 
         return new ChatTurn($reply, $this->toolCallsAfter($userMessage, $messages), $input->getId()->toRfc4122());
+    }
+
+    /**
+     * The customer memory the agent gets on every turn for this customer (CustomerMemoryProvider).
+     *
+     * @throws UnknownCustomerException when there is no customer with that id
+     */
+    public function memoryOf(string $customerId): string
+    {
+        return $this->memory->memoryOf($this->customers->get($customerId));
     }
 
     /**

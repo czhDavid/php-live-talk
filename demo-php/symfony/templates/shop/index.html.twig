@@ -1,0 +1,115 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Shopping assistant{% endblock %}
+
+{% block body %}
+<div class="stack">
+    <section class="stack">
+        <div>
+            <h1>Shopping assistant</h1>
+            <p class="muted">Pick a demo customer and ask for a t-shirt. Under each reply you see the tools the agent called for it.</p>
+        </div>
+        <div class="legend" aria-label="Legend">
+            <span><span class="tag tag-ai">Symfony AI</span> framework building block</span>
+            <span><span class="tag tag-gap">Fills a gap</span> app code where Symfony AI has nothing</span>
+            <span><span class="tag tag-app">App</span> plain Symfony / domain code</span>
+        </div>
+        <nav class="filter-nav row" aria-label="Demo customer" data-test="customers">
+            <span class="muted" style="font-size: .85rem">Customer:</span>
+            {% for c in customers %}
+                <a href="{{ path('app_shop', {customer: c.id}) }}"{% if c.id == customer.id %} aria-current="page"{% endif %}>{{ c.displayName }}</a>
+            {% endfor %}
+        </nav>
+    </section>
+
+    <div class="shop-layout">
+        <section class="stack shop-chat" aria-labelledby="chat-heading">
+            <div class="row spread">
+                <h2 id="chat-heading">Chat with {{ customer.displayName }}</h2>
+                <div class="row">
+                    <span class="tag tag-ai">Symfony AI: agent <code>shopping_assistant</code></span>
+                    <span class="tag tag-ai">Symfony AI: message store (cache)</span>
+                </div>
+            </div>
+
+            {% if exchanges is empty %}
+                <p class="muted" data-test="empty">No messages yet. Type one below or pick a suggested prompt.</p>
+            {% else %}
+                <ol class="chat" data-test="conversation">
+                    {% for exchange in exchanges %}
+                        <li class="stack" data-test="turn">
+                            <div class="bubble bubble-user" data-test="user-message"><strong>{{ customer.displayName }}:</strong> {{ exchange.message }}</div>
+                            <div class="bubble bubble-assistant card" data-test="reply"><strong>Assistant:</strong> <span class="reply-text">{{ exchange.turn.reply }}</span></div>
+                            {{ include('shop/_tool_trace.html.twig', {calls: exchange.turn.toolCalls}) }}
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% endif %}
+
+            {% if error %}
+                <div class="banner banner-error" role="alert" data-test="error">
+                    The assistant could not answer: {{ error }}
+                </div>
+            {% endif %}
+
+            <div class="card stack">
+                <div class="row spread">
+                    <span class="muted" style="font-size: .85rem">
+                        {% if conversation_id %}Conversation <code data-test="conversation-id">{{ conversation_id }}</code>{% else %}New conversation{% endif %}
+                    </span>
+                    <span class="tag tag-app">App: Symfony Form + Validator</span>
+                </div>
+                {{ form_start(form) }}
+                    {{ form_row(form.message) }}
+                    {{ form_widget(form.send) }}
+                {{ form_end(form) }}
+
+                <div class="samples" data-test="suggested-prompts">
+                    <span class="muted" style="font-size: .85rem">Try:</span>
+                    {# One tiny form per prompt: a click submits it, no JavaScript needed. #}
+                    {% for prompt in suggested_prompts %}
+                        <form method="post" action="{{ path('app_shop', {customer: customer.id}) }}" class="inline-form">
+                            <input type="hidden" name="{{ form.message.vars.full_name }}" value="{{ prompt }}">
+                            <button type="submit" class="sample">{{ prompt }}</button>
+                        </form>
+                    {% endfor %}
+                </div>
+
+                <form method="post" action="{{ path('app_shop_new', {customer: customer.id}) }}" class="inline-form">
+                    <button type="submit" class="button-secondary" data-test="new-conversation">New conversation</button>
+                </form>
+                <div class="row">
+                    <span class="tag tag-gap">Fills a gap: past turns' tool traces kept in the session (failure flag isn't in the stored bag)</span>
+                    <span class="tag tag-gap">Fills a gap: conversation bound to its customer</span>
+                </div>
+            </div>
+        </section>
+
+        <aside class="stack shop-side">
+            <section class="card stack" data-test="memory" aria-labelledby="memory-heading">
+                <div class="row spread">
+                    <h2 id="memory-heading">Customer memory</h2>
+                    <span class="tag tag-ai">Symfony AI: memory provider</span>
+                </div>
+                <p class="muted" style="margin: 0; font-size: .88rem">Put in front of the system prompt on every turn by Symfony AI's <code>MemoryInputProcessor</code>:</p>
+                <pre class="memory">{{ memory }}</pre>
+                <span class="tag tag-gap">Fills a gap: CurrentCustomer holder (tools can't get caller context)</span>
+            </section>
+            <section class="card stack" aria-labelledby="tools-heading">
+                <h2 id="tools-heading">Tools</h2>
+                <ul class="findings">
+                    <li><code>purchase_history</code>, <code>search_catalog</code>, <code>check_stock</code></li>
+                </ul>
+                <div class="row">
+                    <span class="tag tag-ai">Symfony AI: #[AsTool]</span>
+                    <span class="tag tag-ai">Symfony AI: fault-tolerant toolbox</span>
+                    <span class="tag tag-gap">Fills a gap: tool failure flag (ToolCallFailures)</span>
+                </div>
+                {% if app.debug %}
+                    <a class="tag tag-ai" data-test="profiler-link" href="{{ path('_profiler', {token: 'latest', panel: 'ai'}) }}" target="_blank" rel="noopener">Symfony AI profiler panel: every model and tool call &rarr;</a>
+                {% endif %}
+            </section>
+        </aside>
+    </div>
+</div>
+{% endblock %}

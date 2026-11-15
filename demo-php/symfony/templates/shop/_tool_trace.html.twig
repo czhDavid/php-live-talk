@@ -1,0 +1,24 @@
+{# The tool calls of one chat turn (list of App\Shopping\ToolCallTrace), in call order. #}
+{% if calls is empty %}
+    <p class="muted tool-none" data-test="tool-trace">No tool calls for this reply.</p>
+{% else %}
+    <details class="tool-trace" data-test="tool-trace" open>
+        <summary>{{ calls|length }} tool call{{ calls|length == 1 ? '' : 's' }}</summary>
+        <ol class="tool-calls">
+            {% for call in calls %}
+                <li class="tool-call{{ call.error is not null ? ' is-failed' }}" data-tool="{{ call.name }}">
+                    <div class="row">
+                        <span class="stage-name">{{ call.name }}</span>
+                        {% if call.error is not null %}<span class="badge tone-bad">failed</span>{% endif %}
+                    </div>
+                    <dl class="fields">
+                        <dt>arguments</dt>
+                        <dd><code>{{ call.arguments|json_encode(constant('JSON_UNESCAPED_UNICODE')) }}</code></dd>
+                        <dt>{{ call.error is not null ? 'error' : 'result' }}</dt>
+                        <dd><code>{{ call.result ?? '(no result)' }}</code></dd>
+                    </dl>
+                </li>
+            {% endfor %}
+        </ol>
+    </details>
+{% endif %}

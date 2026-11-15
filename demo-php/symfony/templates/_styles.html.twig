@@ -168,9 +168,33 @@
     .not-in-run { margin: 0; font-style: italic; }
     .disagreement p { margin: 0; }
 
+    /* Shopping assistant */
+    .shop-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .chat { list-style: none; margin: 0; padding: 0; }
+    .chat > li + li { margin-top: 20px; }
+    .bubble { padding: 10px 14px; border-radius: var(--radius); overflow-wrap: anywhere; white-space: pre-wrap; }
+    .bubble-user { background: var(--ai-bg); margin-left: 15%; }
+    .bubble-assistant { margin-right: 15%; }
+    .tool-trace { font-size: .88rem; margin-right: 15%; }
+    .tool-trace summary { cursor: pointer; color: var(--muted); }
+    .tool-none { font-size: .85rem; margin: 0; }
+    .tool-calls { margin: 8px 0 0; padding-left: 22px; }
+    .tool-calls li + li { margin-top: 8px; }
+    .tool-call.is-failed .stage-name { color: var(--bad); }
+    .inline-form { display: inline; margin: 0; }
+    .samples .sample { cursor: pointer; font: inherit; font-size: .82rem; font-weight: 400; }
+    .button-secondary { background: var(--neutral-bg); color: var(--text); }
+    pre.memory { margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    @media (max-width: 800px) {
+        .shop-layout { grid-template-columns: minmax(0, 1fr); }
+    }
+
     @media (max-width: 560px) {
         h1 { font-size: 1.3rem; }
         .cards { grid-template-columns: 1fr; }
         .step { padding-left: 32px; }
+        .bubble-user { margin-left: 0; }
+        .bubble-assistant, .tool-trace { margin-right: 0; }
     }
 </style>

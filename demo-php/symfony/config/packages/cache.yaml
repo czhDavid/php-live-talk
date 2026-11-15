@@ -23,14 +23,8 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 0
             # Shopping assistant conversations (the Symfony AI cache message store `shopping_conversations`
-            # in ai.yaml). The store sets the expiry per conversation.
+            # in ai.yaml). The store sets the expiry per conversation. Filesystem in the test env too: an
+            # array pool is emptied by kernel.reset between requests, so a chat page follow-up would
+            # lose the conversation. Every conversation has a fresh UUID v7, so tests don't collide.
             cache.shopping_conversations:
                 adapter: cache.adapter.filesystem
-
-when@test:
-    framework:
-        cache:
-            pools:
-                # In-memory per container, so tests start with no conversations.
-                cache.shopping_conversations:
-                    adapter: cache.adapter.array
