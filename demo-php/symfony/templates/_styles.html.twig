@@ -181,6 +181,8 @@
     .tool-calls { margin: 8px 0 0; padding-left: 22px; }
     .tool-calls li + li { margin-top: 8px; }
     .tool-call.is-failed .stage-name { color: var(--bad); }
+    /* A search result lists every variant; keep it in a scroll box so the chat stays readable. */
+    .tool-call dd code { display: block; max-height: 7.5em; overflow-y: auto; }
     .inline-form { display: inline; margin: 0; }
     .samples .sample { cursor: pointer; font: inherit; font-size: .82rem; font-weight: 400; }
     .button-secondary { background: var(--neutral-bg); color: var(--text); }
@@ -188,6 +190,8 @@
 
     @media (max-width: 800px) {
         .shop-layout { grid-template-columns: minmax(0, 1fr); }
+        /* One column: show the injected memory before the conversation instead of after a long chat. */
+        .shop-side { order: -1; }
     }
 
     @media (max-width: 560px) {

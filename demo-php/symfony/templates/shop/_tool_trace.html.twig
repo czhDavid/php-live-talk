@@ -1,8 +1,8 @@
-{# The tool calls of one chat turn (list of App\Shopping\ToolCallTrace), in call order. #}
+{# The tool calls of one chat turn (list of App\Shopping\ToolCallTrace), in call order; only the latest turn's trace starts open. #}
 {% if calls is empty %}
     <p class="muted tool-none" data-test="tool-trace">No tool calls for this reply.</p>
 {% else %}
-    <details class="tool-trace" data-test="tool-trace" open>
+    <details class="tool-trace" data-test="tool-trace"{% if open ?? true %} open{% endif %}>
         <summary>{{ calls|length }} tool call{{ calls|length == 1 ? '' : 's' }}</summary>
         <ol class="tool-calls">
             {% for call in calls %}

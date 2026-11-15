@@ -40,7 +40,7 @@
                         <li class="stack" data-test="turn">
                             <div class="bubble bubble-user" data-test="user-message"><strong>{{ customer.displayName }}:</strong> {{ exchange.message }}</div>
                             <div class="bubble bubble-assistant card" data-test="reply"><strong>Assistant:</strong> <span class="reply-text">{{ exchange.turn.reply }}</span></div>
-                            {{ include('shop/_tool_trace.html.twig', {calls: exchange.turn.toolCalls}) }}
+                            {{ include('shop/_tool_trace.html.twig', {calls: exchange.turn.toolCalls, open: loop.last}) }}
                         </li>
                     {% endfor %}
                 </ol>

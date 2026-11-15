@@ -21,7 +21,7 @@ use Symfony\Component\Routing\Attribute\Route;
 final class ShopController extends AbstractController
 {
     /** One-click prompts for a hands-free demo. */
-    public const array SUGGESTED_PROMPTS = ['Pick me a new t-shirt', 'Something brighter?', 'Do you have that in L?'];
+    public const array SUGGESTED_PROMPTS = ['Pick me a new t-shirt', 'Something brighter?', 'How many are left in my size?'];
 
     public function __construct(
         private readonly ShoppingAssistant $assistant,

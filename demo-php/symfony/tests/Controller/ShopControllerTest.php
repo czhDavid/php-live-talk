@@ -77,6 +77,23 @@ final class ShopControllerTest extends WebTestCase
         );
     }
 
+    public function testOnlyTheLatestTurnsToolTraceStartsOpen(): void
+    {
+        $client = $this->client();
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('purchase_history', []),
+            'The black v-neck in M.',
+            self::toolCall('check_stock', ['cut' => 'v_neck', 'color' => 'white', 'size' => 'M']),
+            'The white v-neck in M.',
+        );
+        $this->send($client, 'maya', 'Pick me a new t-shirt');
+        $this->clickSuggestedPrompt($client, 'Something brighter?');
+
+        self::assertSelectorExists('[data-test=turn]:nth-child(1) details[data-test=tool-trace]:not([open])');
+        self::assertSelectorExists('[data-test=turn]:nth-child(2) details[data-test=tool-trace][open]');
+    }
+
     public function testNewConversationClearsTheChat(): void
     {
         $client = $this->client();
@@ -173,7 +190,7 @@ final class ShopControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(['Maya', 'Tom', 'Nina'], $client->getCrawler()->filter('[data-test=customers] a')->each(static fn ($link): string => $link->text()));
         self::assertSame(
-            ['Pick me a new t-shirt', 'Something brighter?', 'Do you have that in L?'],
+            ['Pick me a new t-shirt', 'Something brighter?', 'How many are left in my size?'],
             $client->getCrawler()->filter('[data-test=suggested-prompts] button')->each(static fn ($button): string => $button->text()),
         );
         self::assertSelectorExists('.tag-ai');
