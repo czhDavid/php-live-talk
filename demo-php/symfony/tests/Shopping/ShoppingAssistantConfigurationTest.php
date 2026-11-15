@@ -41,13 +41,17 @@ final class ShoppingAssistantConfigurationTest extends KernelTestCase
         self::assertSame('The size, from XS to XXL', $stock['properties']['size']['description']);
     }
 
-    public function testTheAgentRunsOnHaikuWithThinkingDisabledAnExplicitMaxTokensAndItsPromptFile(): void
+    /**
+     * Sonnet 5.5, not Haiku: in the live check (ticket 05) Haiku 5.5 never mentioned the customer's earlier
+     * return. Bedrock rejects `thinking: {type: disabled}` for Sonnet 5.5 and asks for `between_tools`.
+     */
+    public function testTheAgentRunsOnSonnetWithThinkingBetweenToolsAnExplicitMaxTokensAndItsPromptFile(): void
     {
         $request = $this->firstRequest();
 
-        self::assertStringStartsWith('claude-haiku-5-5', $request['model']);
+        self::assertStringStartsWith('claude-sonnet-5-5', $request['model']);
         parse_str((string) parse_url($request['model'], \PHP_URL_QUERY), $options);
-        self::assertSame(['type' => 'disabled'], $options['thinking'] ?? null);
+        self::assertSame(['type' => 'between_tools'], $options['thinking'] ?? null);
         self::assertArrayHasKey('max_tokens', $options);
 
         $system = (string) $request['input']->getSystemMessage()?->getContent();

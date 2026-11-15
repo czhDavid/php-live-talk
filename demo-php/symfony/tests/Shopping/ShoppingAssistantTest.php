@@ -68,6 +68,25 @@ final class ShoppingAssistantTest extends KernelTestCase
         self::assertSame(['cut' => 'v_neck', 'color' => 'green', 'size' => 'M', 'in_stock' => false, 'quantity_left' => 0], self::decode($turn->toolCalls[0]->result));
     }
 
+    /**
+     * Demo story (b): the crew-neck buyer's obvious next color for work, white, is sold out in his size, so the
+     * agent has to move on to a color he doesn't own that is in stock.
+     */
+    public function testTheCrewNeckBuyersObviousPickIsSoldOutInHisSizeButGreenIsInStock(): void
+    {
+        $this->model()->replyInSequenceForAgent(
+            'shopping_assistant',
+            self::toolCall('check_stock', ['cut' => 'classic_crew', 'color' => 'white', 'size' => 'L']),
+            self::toolCall('check_stock', ['cut' => 'classic_crew', 'color' => 'green', 'size' => 'L']),
+            'The white crew neck is sold out in L; the green one is in stock.',
+        );
+
+        $turn = $this->chat('Pick me a new t-shirt', customerId: 'tom');
+
+        self::assertFalse(self::decode($turn->toolCalls[0]->result)['in_stock']);
+        self::assertTrue(self::decode($turn->toolCalls[1]->result)['in_stock']);
+    }
+
     public function testAnInvalidToolArgumentGoesBackToTheModelAsAToolErrorInsteadOfThrowing(): void
     {
         $this->model()->replyInSequenceForAgent(

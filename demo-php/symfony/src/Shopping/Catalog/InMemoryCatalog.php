@@ -34,10 +34,10 @@ final class InMemoryCatalog implements Catalog
         ],
         'classic_crew' => [
             'black' => [5, 10, 14, 12, 8, 0],
-            'white' => [3, 8, 11, 9, 5, 2],
+            'white' => [3, 8, 11, 0, 5, 2],
             'navy' => [4, 7, 9, 11, 6, 3],
             'grey' => [2, 6, 8, 7, 4, 2],
-            'green' => [1, 4, 5, 0, 3, 1],
+            'green' => [1, 4, 5, 6, 3, 1],
         ],
     ];
 

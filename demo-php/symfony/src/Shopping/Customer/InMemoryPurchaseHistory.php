@@ -14,8 +14,8 @@ use Symfony\Component\DependencyInjection\Attribute\AsAlias;
  * for the matching sold-out variants):
  * - maya kept a navy and a grey v-neck in M and returned a white crew neck as too tight, so she should
  *   get a v-neck in M in a color she doesn't own (the green v-neck is sold out in M);
- * - tom owns navy, black and grey crew necks in L, so the obvious next pick is green, which is sold
- *   out in L;
+ * - tom owns navy, black and grey crew necks in L, so the obvious next pick for work is white, which is
+ *   sold out in L (green is in stock);
  * - nina is new and has no purchases.
  */
 #[AsAlias(PurchaseHistory::class)]

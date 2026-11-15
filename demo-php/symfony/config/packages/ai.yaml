@@ -120,9 +120,11 @@ ai:
             prompt:
                 file: '%kernel.project_dir%/config/prompts/rule_11.md'
 
-        # Shopping assistant (second demo): a conversational agent that calls tools. Haiku 5.5 for cost
-        # and speed, with thinking disabled so the reply is a plain text part (ShoppingAssistant also
-        # copes with a thinking + text reply through asText()). The tools are listed explicitly:
+        # Shopping assistant (second demo): a conversational agent that calls tools. Sonnet 5.5, not Haiku:
+        # in the live check (ticket 05) Haiku 5.5 called the tools well but never mentioned the customer's
+        # earlier return, whatever the prompt said. Bedrock rejects `thinking: {type: disabled}` for
+        # Sonnet 5.5, so it runs with `between_tools` (no thinking before the reply, short thinking blocks
+        # between tool rounds; asText() returns only the text part). The tools are listed explicitly:
         # `tools: true` would also pick up every other #[AsTool] service. With the fault-tolerant
         # toolbox a failing tool call (e.g. a value outside an enum) becomes a tool result the model
         # can react to. `max_tool_calls` caps tool *rounds* per call (one model reply may hold several
@@ -130,10 +132,10 @@ ai:
         shopping_assistant:
             platform: ai.platform.bedrock.default
             model:
-                name: claude-haiku-5-5
+                name: claude-sonnet-5-5
                 options:
                     max_tokens: 1024
-                    thinking: { type: disabled }
+                    thinking: { type: between_tools }
             prompt:
                 file: '%kernel.project_dir%/config/prompts/shopping_assistant.md'
             tools:
