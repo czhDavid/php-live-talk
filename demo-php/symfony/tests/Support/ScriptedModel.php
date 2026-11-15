@@ -12,13 +12,15 @@ use Symfony\AI\Platform\TokenUsage\TokenUsage;
 /**
  * Scripted replies for Symfony AI's MockPlatformFactory (wired as the Bedrock platform in the
  * test env). All agents share one model, so replies are dispatched on the RULE_ID / AGENT_ID
- * marker line in each agent's system prompt. The guardrail replies "clean" unless scripted.
+ * marker line in each agent's system prompt. The guardrail replies "clean" and the final pass
+ * agrees unless scripted.
  */
 final class ScriptedModel
 {
     /** @var array<string, string|\Closure(): (string|ResultInterface)> */
     private array $replies = [
         'guardrail' => '{"outcome": "clean", "evidence": "", "reason": "No injection attempt."}',
+        'final_pass' => '{"agreement": "agree", "reason": "The findings hold up together."}',
     ];
 
     /** @var list<string> */

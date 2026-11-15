@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Moderation\EscalationRequired;
+use App\Moderation\FinalPassAgreement;
+use App\Moderation\FinalPassReview;
 use App\Moderation\ModerationException;
 use App\Moderation\ReviewModerator;
 use App\Moderation\TraceEntry;
@@ -37,19 +40,44 @@ final readonly class ModerateReviewCommand
         }
 
         try {
-            $verdict = $this->moderator->moderate($review);
+            $outcome = $this->moderator->moderate($review);
         } catch (ModerationException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;
         }
 
-        foreach ($verdict->trace as $entry) {
+        foreach ($outcome->trace as $entry) {
             $this->printStage($io, $entry);
         }
-        $this->printVerdict($io, $verdict);
+        match (true) {
+            $outcome instanceof Verdict => $this->printVerdict($io, $outcome),
+            $outcome instanceof EscalationRequired => $this->printEscalation($io, $outcome),
+            default => throw new \LogicException(\sprintf('Unknown moderation outcome "%s".', $outcome::class)),
+        };
 
         return Command::SUCCESS;
+    }
+
+    private function printEscalation(SymfonyStyle $io, EscalationRequired $escalation): void
+    {
+        $io->section('Escalation required');
+        $io->warning('No verdict yet: this review needs a human moderator.');
+        $io->definitionList(
+            ['Reason' => $escalation->reason->value],
+            ['Provisional decision' => $escalation->provisionalDecision->value],
+        );
+        foreach ($escalation->trace as $entry) {
+            if ($entry->output instanceof FinalPassReview && FinalPassAgreement::Disagree === $entry->output->agreement) {
+                $io->text(\sprintf('Final pass disagreed: %s', $entry->output->reason));
+            }
+        }
+        foreach ($escalation->violations as $violation) {
+            $io->text(\sprintf('Violated %s: "%s" (%s)', $violation->ruleId, $violation->evidence, $violation->reason));
+        }
+        foreach ($escalation->borderline as $rule) {
+            $io->text(\sprintf('Borderline %s: "%s" (%s)', $rule->ruleId, $rule->evidence, $rule->reason));
+        }
     }
 
     private function readStdin(InputInterface $input): string

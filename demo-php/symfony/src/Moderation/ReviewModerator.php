@@ -24,6 +24,7 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 final readonly class ReviewModerator
 {
     private const string RULE_AGENT_PREFIX = 'rule_';
+    private const string FINAL_PASS_AGENT = 'final_pass';
 
     /**
      * @param ServiceLocator<AgentInterface> $agents every `ai.agent` from ai.yaml, by agent name
@@ -39,7 +40,7 @@ final readonly class ReviewModerator
     /**
      * @throws ModerationException when a stage fails; the review is then never approved
      */
-    public function moderate(string $review): Verdict
+    public function moderate(string $review): ModerationOutcome
     {
         $trace = [];
 
@@ -48,28 +49,40 @@ final readonly class ReviewModerator
             return $early;
         }
 
+        $findings = [];
         $violations = [];
         $borderline = [];
 
         foreach ($this->ruleAgentNames() as $ruleId) {
             [$finding, $entry] = $this->checkRule($ruleId, $review);
             $trace[] = $entry;
+            $findings[] = $finding;
 
             match ($finding->outcome) {
                 RuleOutcome::Violated => $violations[] = new RuleViolation($ruleId, $finding->evidence, $finding->reason),
-                // For now a borderline finding still approves; ticket 04 escalates it to human review.
                 RuleOutcome::Borderline => $borderline[] = new BorderlineRule($ruleId, $finding->evidence, $finding->reason, BorderlineResolution::NotReviewed),
                 RuleOutcome::Clear => null,
             };
         }
 
-        return new Verdict(
-            [] === $violations ? Decision::Approved : Decision::Rejected,
-            $violations,
-            $borderline,
-            DecidedBy::Agents,
-            $trace,
-        );
+        $provisional = [] === $violations ? Decision::Approved : Decision::Rejected;
+
+        // A borderline finding never approves or rejects silently. Ticket 05 pauses the run
+        // at the final pass (forced `ask_human` tool call) and saves it as a pending review.
+        if ([] !== $borderline) {
+            return new EscalationRequired(EscalationReason::BorderlineFinding, $provisional, $violations, $borderline, $trace);
+        }
+
+        [$finalPass, $entry] = $this->runFinalPass($review, $provisional, $findings);
+        $trace[] = $entry;
+
+        // On the automatic path the final pass can't flip the decision; disagreement escalates.
+        if (FinalPassAgreement::Disagree === $finalPass->agreement) {
+            return new EscalationRequired(EscalationReason::FinalPassDisagreed, $provisional, $violations, $borderline, $trace);
+        }
+
+        // Assembled in code from the findings, so no model can rewrite the decision.
+        return new Verdict($provisional, $violations, [], DecidedBy::Agents, $trace);
     }
 
     /**
@@ -126,20 +139,8 @@ final readonly class ReviewModerator
     private function checkRule(string $ruleId, string $review): array
     {
         $start = hrtime(true);
-
-        try {
-            // The review always goes in as user content; the system prompt comes from the agent's prompt file.
-            $execution = $this->agents->get($ruleId)->call(
-                new MessageBag(Message::ofUser($review)),
-                ['response_format' => RuleFinding::class],
-            );
-            $finding = $execution->asObject(RuleFinding::class);
-            $tokenUsage = $execution->getMetadata()->get('token_usage');
-        } catch (ValidationException $e) {
-            throw new ModerationException(\sprintf('Rule check "%s" returned invalid structured output: %s', $ruleId, self::describeViolations($e)), previous: $e);
-        } catch (\Throwable $e) {
-            throw new ModerationException(\sprintf('Rule check "%s" failed: %s', $ruleId, $e->getMessage()), previous: $e);
-        }
+        // The review always goes in as user content; the system prompt comes from the agent's prompt file.
+        [$finding, $tokenUsage] = $this->callStructured($ruleId, \sprintf('Rule check "%s"', $ruleId), $review, RuleFinding::class);
 
         if ($finding->ruleId !== $ruleId) {
             throw new ModerationException(\sprintf('Rule check "%s" returned a finding for another rule.', $ruleId));
@@ -151,8 +152,87 @@ final readonly class ReviewModerator
             output: $finding,
             decision: $finding->outcome->value,
             durationMs: (hrtime(true) - $start) / 1e6,
-            tokenUsage: $tokenUsage instanceof TokenUsageInterface ? $tokenUsage : null,
+            tokenUsage: $tokenUsage,
         )];
+    }
+
+    /**
+     * The final pass sees the whole review with every rule finding and judges the provisional decision.
+     * The agent has no `tools:` in ai.yaml on purpose: ticket 05 passes the `ask_human` tool per call,
+     * and an agent without a toolbox leaves that tool call pending (ExecutionStatus::WaitingForInput).
+     *
+     * @param list<RuleFinding> $findings
+     *
+     * @return array{FinalPassReview, TraceEntry}
+     */
+    private function runFinalPass(string $review, Decision $provisional, array $findings): array
+    {
+        $start = hrtime(true);
+        [$finalPass, $tokenUsage] = $this->callStructured(
+            self::FINAL_PASS_AGENT,
+            'Final pass',
+            self::finalPassInput($review, $provisional, $findings),
+            FinalPassReview::class,
+        );
+
+        return [$finalPass, new TraceEntry(
+            stage: self::FINAL_PASS_AGENT,
+            inputSummary: \sprintf('%s | provisional: %s, %d findings', TraceEntry::summarize($review), $provisional->value, \count($findings)),
+            output: $finalPass,
+            decision: $finalPass->agreement->value,
+            durationMs: (hrtime(true) - $start) / 1e6,
+            tokenUsage: $tokenUsage,
+        )];
+    }
+
+    /**
+     * Plain-text sections rather than JSON: the injection input processor is attached to every agent
+     * and treats JSON keys such as `{"outcome":` in user content as a blatant injection.
+     *
+     * @param list<RuleFinding> $findings
+     */
+    private static function finalPassInput(string $review, Decision $provisional, array $findings): string
+    {
+        $lines = [];
+        foreach ($findings as $finding) {
+            $lines[] = RuleOutcome::Clear === $finding->outcome
+                ? \sprintf('- %s: clear. Reason: %s', $finding->ruleId, $finding->reason)
+                : \sprintf('- %s: %s. Evidence: "%s". Reason: %s', $finding->ruleId, $finding->outcome->value, $finding->evidence, $finding->reason);
+        }
+
+        return \sprintf(
+            "## Review\n<review>\n%s\n</review>\n\n## Provisional decision\n%s\n\n## Rule findings\n%s",
+            $review,
+            $provisional->value,
+            implode("\n", $lines),
+        );
+    }
+
+    /**
+     * Calls an agent with structured output and turns every failure into a ModerationException.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return array{T, TokenUsageInterface|null}
+     */
+    private function callStructured(string $agent, string $label, string $userContent, string $class): array
+    {
+        try {
+            $execution = $this->agents->get($agent)->call(
+                new MessageBag(Message::ofUser($userContent)),
+                ['response_format' => $class],
+            );
+            $object = $execution->asObject($class);
+            $tokenUsage = $execution->getMetadata()->get('token_usage');
+        } catch (ValidationException $e) {
+            throw new ModerationException(\sprintf('%s returned invalid structured output: %s', $label, self::describeViolations($e)), previous: $e);
+        } catch (\Throwable $e) {
+            throw new ModerationException(\sprintf('%s failed: %s', $label, $e->getMessage()), previous: $e);
+        }
+
+        return [$object, $tokenUsage instanceof TokenUsageInterface ? $tokenUsage : null];
     }
 
     private static function describeViolations(ValidationException $e): string

@@ -32,6 +32,24 @@ ai:
             prompt:
                 file: '%kernel.project_dir%/config/prompts/guardrail.md'
 
+        # Final pass: one holistic call per review on the stronger model. It sees the review and all
+        # rule findings and agrees or disagrees with the provisional decision (structured output,
+        # so no thinking before the answer, see below). Bedrock rejects `thinking: {type: disabled}`
+        # for Sonnet 5.5 and asks for `between_tools` instead: the model does not think before
+        # responding and only writes short thinking blocks between tool calls (there are none here).
+        # No `tools:` on purpose: ticket 05 passes the `ask_human` tool per call, and only an agent
+        # without a toolbox leaves that call pending (ExecutionStatus::WaitingForInput).
+        # Not named rule_*, so it never runs as a rule.
+        final_pass:
+            platform: ai.platform.bedrock.default
+            model:
+                name: claude-sonnet-5-5
+                options:
+                    max_tokens: 1024
+                    thinking: { type: between_tools }
+            prompt:
+                file: '%kernel.project_dir%/config/prompts/final_pass.md'
+
         # One agent per policy rule. Each prompt file holds the shared framing, the rule text
         # and that rule's examples. Structured-output agents run with thinking disabled: with
         # thinking on, the reply is a MultiPartResult and Symfony AI's ValidatorResultConverter

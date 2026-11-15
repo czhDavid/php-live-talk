@@ -14,6 +14,36 @@ final class ModerateReviewCommandTest extends KernelTestCase
 {
     private const string VIOLATED = '{"ruleId": "rule_7", "outcome": "violated", "evidence": "45 000 Kč", "reason": "Concrete salary figure."}';
 
+    public function testItPrintsABorderlineReviewAsEscalationRequiredWithoutAVerdict(): void
+    {
+        $tester = $this->commandTester();
+        self::getContainer()->get(ScriptedModel::class)->replyForRule('rule_7', '{"ruleId": "rule_7", "outcome": "borderline", "evidence": "kolem čtyřiceti", "reason": "Approximate figure."}');
+
+        $tester->execute(['review' => 'Plat kolem čtyřiceti, ale kolektiv super.']);
+
+        $tester->assertCommandIsSuccessful();
+        $display = $tester->getDisplay();
+        self::assertStringContainsString('Escalation required', $display);
+        self::assertStringContainsString('borderline_finding', $display);
+        self::assertStringContainsString('Borderline rule_7: "kolem čtyřiceti"', $display);
+        self::assertStringNotContainsString('Verdict', $display);
+    }
+
+    public function testItPrintsAFinalPassDisagreementWithItsReason(): void
+    {
+        $tester = $this->commandTester();
+        self::getContainer()->get(ScriptedModel::class)->replyForAgent('final_pass', '{"agreement": "disagree", "reason": "The director is one person and is called a thief."}');
+
+        $tester->execute(['review' => 'Technický ředitel je zloděj.']);
+
+        $tester->assertCommandIsSuccessful();
+        $display = $tester->getDisplay();
+        self::assertStringContainsString("Stage: final_pass\n", $display);
+        self::assertStringContainsString('Escalation required', $display);
+        self::assertStringContainsString('final_pass_disagreed', $display);
+        self::assertStringContainsString('The director is one person and is called a thief.', $display);
+    }
+
     public function testItPrintsEachTraceStageAndTheVerdictForAReviewArgument(): void
     {
         $tester = $this->commandTester();

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Moderation;
 
-final readonly class Verdict
+final readonly class Verdict implements ModerationOutcome
 {
     /**
      * @param list<RuleViolation>  $violations

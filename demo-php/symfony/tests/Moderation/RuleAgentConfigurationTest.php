@@ -28,8 +28,8 @@ final class RuleAgentConfigurationTest extends KernelTestCase
             $system = $input->getSystemMessage();
             self::assertInstanceOf(SystemMessage::class, $system);
             $prompt = (string) $system->getContent();
-            if (str_starts_with($prompt, 'AGENT_ID: guardrail')) {
-                continue;
+            if (str_starts_with($prompt, 'AGENT_ID: ')) {
+                continue; // guardrail and final pass
             }
             self::assertSame(1, preg_match('/^RULE_ID: (\w+)$/m', $prompt, $match));
             $prompts[$match[1]] = $prompt;
@@ -51,13 +51,17 @@ final class RuleAgentConfigurationTest extends KernelTestCase
         self::getContainer()->get(ReviewModerator::class)->moderate('Výplata vždy včas.');
 
         $calls = $this->platform()->getCalls();
-        // Every rule agent plus the guardrail agent.
-        self::assertCount(\count(self::RULE_IDS) + 1, $calls);
+        // Every rule agent plus the guardrail and final-pass agents.
+        self::assertCount(\count(self::RULE_IDS) + 2, $calls);
         foreach ($calls as $call) {
             parse_str((string) parse_url($call['model'], \PHP_URL_QUERY), $options);
-            self::assertSame(['type' => 'disabled'], $options['thinking'] ?? null);
+            // Sonnet 5.5 on Bedrock rejects "disabled" and takes "between_tools" (no thinking before
+            // the answer, only between tool calls); the Haiku agents take "disabled".
+            $expected = str_starts_with($call['model'], 'claude-sonnet-5-5') ? 'between_tools' : 'disabled';
+            self::assertSame(['type' => $expected], $options['thinking'] ?? null, $call['model']);
             self::assertArrayHasKey('max_tokens', $options);
         }
+        self::assertCount(1, array_filter($calls, static fn (array $call): bool => str_starts_with($call['model'], 'claude-sonnet-5-5')));
     }
 
     private function platform(): TraceablePlatform

@@ -9,6 +9,6 @@ namespace App\Moderation;
  */
 enum BorderlineResolution: string
 {
-    /** Approved without a human look. Ticket 04 replaces this path with escalation to human review. */
+    /** No human has decided it yet (an escalated review). Ticket 05 adds the human resolutions. */
     case NotReviewed = 'not_reviewed';
 }
