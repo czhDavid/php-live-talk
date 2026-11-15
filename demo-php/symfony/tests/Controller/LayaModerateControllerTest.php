@@ -62,6 +62,17 @@ final class LayaModerateControllerTest extends WebTestCase
         self::assertSelectorNotExists('[data-test=verdict]');
     }
 
+    public function testTheSiteNavLinksToTheLayaPage(): void
+    {
+        $client = $this->client();
+
+        $crawler = $client->request('GET', '/pending');
+        $client->click($crawler->filter('nav.site-nav')->selectLink('Moderate (Laya)')->link());
+
+        self::assertRouteSame('app_moderate_laya');
+        self::assertSelectorTextSame('nav.site-nav [aria-current=page]', 'Moderate (Laya)');
+    }
+
     public function testSamplesOnLayaStayOnLaya(): void
     {
         $client = $this->client();
