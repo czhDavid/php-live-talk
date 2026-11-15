@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4c6e4513bda8e7818b2208cd6fa21a59",
+    "content-hash": "e12e14fcf0acb77ef8604e89ba706890",
     "packages": [
         {
             "name": "async-aws/bedrock-runtime",

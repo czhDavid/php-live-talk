@@ -35,7 +35,7 @@ final readonly class CompareRunsCommand
     ): int {
         try {
             $comparison = RunComparison::of($this->reports->report($base), $this->reports->report($candidate));
-        } catch (EvaluationException|\JsonException $e) {
+        } catch (EvaluationException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;

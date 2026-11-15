@@ -6,6 +6,9 @@ namespace App\Evaluation\Report;
 
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Serializer\Encoder\DecoderInterface;
+use Symfony\Component\Serializer\Encoder\JsonEncoder;
+use Symfony\Component\Serializer\Exception\NotEncodableValueException;
 
 /**
  * Reads the evaluation runs saved under `app.evaluation.reports_dir` for the web pages. Read-only:
@@ -21,6 +24,7 @@ final readonly class SavedRuns
         #[Autowire(param: 'app.evaluation.reports_dir')]
         private string $reportsDir,
         private Filesystem $filesystem,
+        private DecoderInterface $decoder,
     ) {
     }
 
@@ -67,7 +71,11 @@ final readonly class SavedRuns
         if (!is_file($path)) {
             return null;
         }
-        $data = json_decode($this->filesystem->readFile($path), true);
+        try {
+            $data = $this->decoder->decode($this->filesystem->readFile($path), JsonEncoder::FORMAT);
+        } catch (NotEncodableValueException) {
+            return null;
+        }
 
         /** @var ?array<string, mixed> */
         return \is_array($data) ? $data : null;

@@ -6,7 +6,10 @@ namespace App\Evaluation;
 
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\JsonEncode;
+use Symfony\Component\Serializer\Encoder\JsonEncoder;
+use Symfony\Component\Serializer\Exception\NotEncodableValueException;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\SerializerInterface;
 
@@ -25,6 +28,7 @@ final readonly class ReportStore
         #[Autowire(param: 'app.evaluation.reports_dir')]
         private string $reportsDir,
         private SerializerInterface $serializer,
+        private DecoderInterface $decoder,
         private Filesystem $filesystem,
     ) {
     }
@@ -54,8 +58,7 @@ final readonly class ReportStore
             throw new EvaluationException(\sprintf('Unknown evaluation run "%s" (no %s in %s).', $runId, self::CONFIG, $this->reportsDir));
         }
 
-        /** @var array<string, mixed> */
-        return json_decode($this->filesystem->readFile($path), true, flags: \JSON_THROW_ON_ERROR);
+        return $this->decodeFile($path);
     }
 
     public function appendRow(string $runId, EvaluationRow $row): void
@@ -109,8 +112,7 @@ final readonly class ReportStore
             throw new EvaluationException(\sprintf('No evaluation report for "%s" (looked for %s). Pass a run id from %s, a run directory or a report.json.', $runIdOrPath, $path, $this->reportsDir));
         }
 
-        /** @var array<string, mixed> */
-        return json_decode($this->filesystem->readFile($path), true, flags: \JSON_THROW_ON_ERROR);
+        return $this->decodeFile($path);
     }
 
     public function directory(string $runId): string
@@ -120,5 +122,25 @@ final readonly class ReportStore
         }
 
         return $this->reportsDir.'/'.$runId;
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws EvaluationException when the file is not a JSON object
+     */
+    private function decodeFile(string $path): array
+    {
+        try {
+            $data = $this->decoder->decode($this->filesystem->readFile($path), JsonEncoder::FORMAT);
+        } catch (NotEncodableValueException $e) {
+            throw new EvaluationException(\sprintf('%s is not valid JSON: %s', $path, $e->getMessage()), previous: $e);
+        }
+        if (!\is_array($data)) {
+            throw new EvaluationException(\sprintf('%s does not hold a JSON object.', $path));
+        }
+
+        /** @var array<string, mixed> */
+        return $data;
     }
 }
